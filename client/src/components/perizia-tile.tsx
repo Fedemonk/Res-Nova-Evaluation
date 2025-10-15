@@ -53,6 +53,39 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
     },
   });
 
+  const handleDownloadPDF = async () => {
+    try {
+      const response = await fetch(`/api/perizie/${perizia.id}/pdf`, {
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Download failed');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `perizia_${perizia.contratto}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      toast({
+        title: "PDF scaricato",
+        description: `Perizia ${perizia.contratto} scaricata con successo`,
+      });
+    } catch (error) {
+      toast({
+        title: "Errore",
+        description: "Impossibile scaricare il PDF",
+        variant: "destructive",
+      });
+    }
+  };
+
   const tipoBadgeColors = {
     desk: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
     full: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
@@ -115,7 +148,7 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
                 Visualizza Dettagli
               </DropdownMenuItem>
               {perizia.status === "completata" && (
-                <DropdownMenuItem data-testid="menu-download">
+                <DropdownMenuItem onClick={handleDownloadPDF} data-testid="menu-download">
                   <FileText className="h-4 w-4 mr-2" />
                   Scarica PDF
                 </DropdownMenuItem>
@@ -183,6 +216,7 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
 
       {!isPerito && perizia.status === "completata" && (
         <Button
+          onClick={handleDownloadPDF}
           variant="outline"
           className="w-full mt-2 hover-elevate active-elevate-2"
           size="sm"
