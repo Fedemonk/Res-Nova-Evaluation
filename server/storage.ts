@@ -7,7 +7,7 @@ import {
   perizie 
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gte, lte, or, like, desc } from "drizzle-orm";
+import { eq, and, gte, lte, or, ilike, desc } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
@@ -82,15 +82,15 @@ export class DatabaseStorage implements IStorage {
 
     const conditions = [];
 
-    // Apply filters
+    // Apply filters (case-insensitive)
     if (filters?.societa) {
-      conditions.push(like(perizie.societa, `%${filters.societa}%`));
+      conditions.push(ilike(perizie.societa, `%${filters.societa}%`));
     }
     if (filters?.contratto) {
-      conditions.push(like(perizie.contratto, `%${filters.contratto}%`));
+      conditions.push(ilike(perizie.contratto, `%${filters.contratto}%`));
     }
     if (filters?.richiedente) {
-      conditions.push(like(perizie.richiedente, `%${filters.richiedente}%`));
+      conditions.push(ilike(perizie.richiedente, `%${filters.richiedente}%`));
     }
     if (filters?.dataFrom) {
       conditions.push(gte(perizie.dataRichiesta, new Date(filters.dataFrom)));
