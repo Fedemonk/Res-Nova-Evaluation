@@ -6,17 +6,32 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Loader2, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Loader2, ArrowRight, CheckCircle2, Building2, Briefcase } from "lucide-react";
 import logoPath from "@assets/RESNOVA - Blu Navy-Photoroom_1760536196759.png";
+
+type UserType = 'perito' | 'leasing' | null;
 
 export default function AuthPage() {
   const { user, loginMutation, registerMutation } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
+  const [userType, setUserType] = useState<UserType>(null);
   const [formData, setFormData] = useState({
     username: "",
     password: "",
     fullName: "",
   });
+
+  // Pre-fill demo credentials when user type is selected
+  const handleUserTypeSelect = (type: UserType) => {
+    setUserType(type);
+    if (isLogin && type) {
+      setFormData({
+        username: type === 'perito' ? 'admin' : 'client',
+        password: type === 'perito' ? 'admin' : 'client',
+        fullName: "",
+      });
+    }
+  };
 
   // Redirect if already logged in
   if (user) {
@@ -41,6 +56,27 @@ export default function AuthPage() {
   };
 
   const isPending = loginMutation.isPending || registerMutation.isPending;
+
+  // Handle mode toggle (login/register)
+  const handleToggleMode = () => {
+    setIsLogin(!isLogin);
+    // Reset form but keep user type selection
+    if (!isLogin && userType) {
+      // Switching to login - pre-fill demo credentials
+      setFormData({
+        username: userType === 'perito' ? 'admin' : 'client',
+        password: userType === 'perito' ? 'admin' : 'client',
+        fullName: "",
+      });
+    } else {
+      // Switching to register - clear form
+      setFormData({
+        username: "",
+        password: "",
+        fullName: "",
+      });
+    }
+  };
 
   return (
     <div className="min-h-screen flex">
@@ -68,13 +104,85 @@ export default function AuthPage() {
             </div>
           </div>
 
+          {/* User Type Selection */}
+          <div className="mb-8">
+            <div className="mb-6">
+              <h2 className="text-sm font-semibold text-foreground mb-3 text-center">
+                Seleziona il tuo profilo
+              </h2>
+              <div className="grid grid-cols-2 gap-3">
+                {/* Azienda Perito Card */}
+                <button
+                  type="button"
+                  onClick={() => handleUserTypeSelect('perito')}
+                  className={`relative p-4 rounded-xl border-2 transition-all duration-200 text-left hover-elevate active-elevate-2 ${
+                    userType === 'perito'
+                      ? 'border-primary bg-primary/5 shadow-md'
+                      : 'border-border/50 bg-card hover:border-primary/30'
+                  }`}
+                  data-testid="button-select-perito"
+                >
+                  <div className="flex flex-col items-center gap-2">
+                    <div className={`p-3 rounded-lg ${
+                      userType === 'perito' ? 'bg-primary text-primary-foreground' : 'bg-muted'
+                    }`}>
+                      <Building2 className="h-6 w-6" />
+                    </div>
+                    <div className="text-center">
+                      <div className="font-semibold text-sm">Azienda Perito</div>
+                      <div className="text-xs text-muted-foreground mt-1">Gestione perizie</div>
+                    </div>
+                  </div>
+                  {userType === 'perito' && (
+                    <div className="absolute top-2 right-2">
+                      <CheckCircle2 className="h-4 w-4 text-primary" />
+                    </div>
+                  )}
+                </button>
+
+                {/* Ente Leasing Card */}
+                <button
+                  type="button"
+                  onClick={() => handleUserTypeSelect('leasing')}
+                  className={`relative p-4 rounded-xl border-2 transition-all duration-200 text-left hover-elevate active-elevate-2 ${
+                    userType === 'leasing'
+                      ? 'border-primary bg-primary/5 shadow-md'
+                      : 'border-border/50 bg-card hover:border-primary/30'
+                  }`}
+                  data-testid="button-select-leasing"
+                >
+                  <div className="flex flex-col items-center gap-2">
+                    <div className={`p-3 rounded-lg ${
+                      userType === 'leasing' ? 'bg-primary text-primary-foreground' : 'bg-muted'
+                    }`}>
+                      <Briefcase className="h-6 w-6" />
+                    </div>
+                    <div className="text-center">
+                      <div className="font-semibold text-sm">Ente Leasing</div>
+                      <div className="text-xs text-muted-foreground mt-1">Richieste perizie</div>
+                    </div>
+                  </div>
+                  {userType === 'leasing' && (
+                    <div className="absolute top-2 right-2">
+                      <CheckCircle2 className="h-4 w-4 text-primary" />
+                    </div>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
               {isLogin ? "Benvenuto" : "Crea Account"}
             </h1>
             <p className="text-muted-foreground">
               {isLogin 
-                ? "Accedi alla piattaforma RESNOVA per gestire le perizie" 
+                ? userType === 'perito' 
+                  ? "Accedi per gestire le perizie e il workflow completo" 
+                  : userType === 'leasing'
+                  ? "Accedi per monitorare le tue richieste perizie"
+                  : "Seleziona il tuo profilo per continuare"
                 : "Registrati per iniziare a utilizzare la piattaforma"}
             </p>
           </div>
@@ -159,7 +267,7 @@ export default function AuthPage() {
           <div className="mt-6 text-center">
             <button
               type="button"
-              onClick={() => setIsLogin(!isLogin)}
+              onClick={handleToggleMode}
               className="text-sm text-muted-foreground hover:text-foreground transition-colors"
               data-testid="button-toggle-mode"
             >
