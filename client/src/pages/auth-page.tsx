@@ -51,14 +51,22 @@ export default function AuthPage() {
         </div>
 
         <div className="w-full max-w-md mx-auto">
-          {/* Logo */}
-          <div className="mb-8">
-            <img 
-              src={logoPath} 
-              alt="RESNOVA Logo" 
-              className="h-16 w-auto object-contain"
-              data-testid="img-logo"
-            />
+          {/* Logo Section - Integrated Design */}
+          <div className="mb-10">
+            <div className="relative inline-block">
+              {/* Background glow effect */}
+              <div className="absolute -inset-4 bg-gradient-to-r from-primary/20 via-primary/10 to-transparent rounded-2xl blur-xl" />
+              
+              {/* Logo container */}
+              <div className="relative bg-gradient-to-br from-primary/5 to-transparent rounded-xl p-6 border border-primary/10">
+                <img 
+                  src={logoPath} 
+                  alt="RESNOVA Logo" 
+                  className="h-20 w-auto object-contain mix-blend-normal dark:mix-blend-lighten"
+                  data-testid="img-logo"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="mb-8">
