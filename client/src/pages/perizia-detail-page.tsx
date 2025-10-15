@@ -140,6 +140,8 @@ export default function PeriziaDetailPage() {
         title: "Perizia aggiornata",
         description: "I dettagli della perizia sono stati salvati con successo",
       });
+      // Auto-redirect alla dashboard
+      setTimeout(() => navigate("/"), 800);
     },
     onError: () => {
       toast({
@@ -504,11 +506,11 @@ export default function PeriziaDetailPage() {
             </CardContent>
           </Card>
 
-          {/* Tabelle Depreciation - Visual Table Format */}
+          {/* Tabelle deprezzamento - Visual Table Format */}
           <Card>
             <CardHeader>
-              <CardTitle>Tabelle Depreciation</CardTitle>
-              <p className="text-sm text-muted-foreground mt-1">Percentuali di depreciation per anno</p>
+              <CardTitle>Tabelle deprezzamento</CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">Percentuali di deprezzamento per anno</p>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* Valore di vendita a utilizzatore finale */}
