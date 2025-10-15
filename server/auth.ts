@@ -6,12 +6,25 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
+import { z } from "zod";
 
 declare global {
   namespace Express {
     interface User extends SelectUser {}
   }
 }
+
+// Validation schemas
+const registerSchema = z.object({
+  username: z.string().min(3, "Username deve avere almeno 3 caratteri").max(50),
+  password: z.string().min(6, "Password deve avere almeno 6 caratteri"),
+  fullName: z.string().min(1).max(100).optional(),
+});
+
+const loginSchema = z.object({
+  username: z.string().min(1),
+  password: z.string().min(1),
+});
 
 const scryptAsync = promisify(scrypt);
 
@@ -62,7 +75,16 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/register", async (req, res, next) => {
-    const existingUser = await storage.getUserByUsername(req.body.username);
+    // Validate input with Zod
+    const validation = registerSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        error: "Dati registrazione non validi",
+        details: validation.error.errors,
+      });
+    }
+
+    const existingUser = await storage.getUserByUsername(validation.data.username);
     if (existingUser) {
       return res.status(400).send("Username già esistente");
     }
@@ -70,9 +92,9 @@ export function setupAuth(app: Express) {
     // Security: Never trust client-provided role - always set to 'client'
     // Internal users must be created by an administrator
     const user = await storage.createUser({
-      username: req.body.username,
-      password: await hashPassword(req.body.password),
-      fullName: req.body.fullName,
+      username: validation.data.username,
+      password: await hashPassword(validation.data.password),
+      fullName: validation.data.fullName,
       role: "client", // Always client for public registration
     });
 
@@ -82,7 +104,18 @@ export function setupAuth(app: Express) {
     });
   });
 
-  app.post("/api/login", passport.authenticate("local"), (req, res) => {
+  app.post("/api/login", (req, res, next) => {
+    // Validate input with Zod
+    const validation = loginSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        error: "Credenziali non valide",
+        details: validation.error.errors,
+      });
+    }
+
+    passport.authenticate("local")(req, res, next);
+  }, (req, res) => {
     res.status(200).json(req.user);
   });
 
