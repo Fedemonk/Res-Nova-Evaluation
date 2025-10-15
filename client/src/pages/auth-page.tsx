@@ -87,17 +87,15 @@ export default function AuthPage() {
         </div>
 
         <div className="w-full max-w-md mx-auto">
-          {/* Logo Section - Clean Modern Design */}
-          <div className="mb-12">
-            <div className="relative inline-flex items-center justify-center p-6 rounded-2xl bg-card border border-border/50 shadow-sm hover-elevate transition-all duration-300">
-              <img 
-                src={logoPath} 
-                alt="RESNOVA Logo" 
-                className="h-24 w-auto object-contain"
-                data-testid="img-logo"
-              />
-            </div>
-            <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
+          {/* Logo Section - Clean Centered Design */}
+          <div className="mb-12 text-center">
+            <img 
+              src={logoPath} 
+              alt="RESNOVA Logo" 
+              className="h-28 w-auto object-contain mx-auto mb-4"
+              data-testid="img-logo"
+            />
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <div className="h-px flex-1 bg-border" />
               <span className="px-2 font-medium">Piattaforma Perizie B2B</span>
               <div className="h-px flex-1 bg-border" />
