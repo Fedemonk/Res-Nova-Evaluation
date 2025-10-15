@@ -38,6 +38,7 @@ const periziaFormSchema = z.object({
   contratto: z.string().min(1, "Contratto richiesto"),
   societa: z.string().min(1, "Società richiesta"),
   richiedente: z.string().min(1, "Richiedente richiesto"),
+  emailNotifica: z.string().email("Email non valida").optional().or(z.literal("")),
   tipo: z.enum(["desk", "full"]),
   categoria: z.enum(["new_business", "remarketing"]),
   conduttore: z.string().optional(),
@@ -198,6 +199,25 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
                         <FormLabel>Richiedente *</FormLabel>
                         <FormControl>
                           <Input placeholder="Mario Rossi" {...field} data-testid="input-richiedente" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="emailNotifica"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email Notifica (opzionale)</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="email" 
+                            placeholder="mario.rossi@example.com" 
+                            {...field} 
+                            data-testid="input-email-notifica" 
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

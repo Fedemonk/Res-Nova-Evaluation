@@ -28,6 +28,7 @@ export const perizie = pgTable("perizie", {
   contratto: text("contratto").notNull(),
   societa: text("societa").notNull(),
   richiedente: text("richiedente").notNull(),
+  emailNotifica: text("email_notifica"), // Optional email for completion notifications
   dataRichiesta: timestamp("data_richiesta").notNull().defaultNow(),
   dataConclusione: timestamp("data_conclusione"),
   

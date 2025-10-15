@@ -128,7 +128,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const perizia = await storage.createPerizia(validation.data);
+      // Normalize empty email to null
+      const data = {
+        ...validation.data,
+        emailNotifica: validation.data.emailNotifica || null,
+      };
+
+      const perizia = await storage.createPerizia(data);
       res.status(201).json(perizia);
     } catch (error) {
       console.error("Error creating perizia:", error);
