@@ -42,7 +42,7 @@ export const perizie = pgTable("perizie", {
   categoria: text("categoria").notNull(), // 'new_business' or 'remarketing'
   
   // Status workflow
-  status: text("status").notNull().default("in_attesa"), // 'in_attesa', 'accettazione', 'in_lavorazione', 'completata'
+  status: text("status").notNull().default("in_attesa"), // 'in_attesa', 'in_lavorazione', 'completata'
   
   // Asset description
   descrizione: text("descrizione"),

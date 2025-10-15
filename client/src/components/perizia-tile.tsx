@@ -62,7 +62,8 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
   };
 
   const getNextStatus = (currentStatus: string) => {
-    const workflow = ["in_attesa", "accettazione", "in_lavorazione", "completata"];
+    // Workflow PDF: in_attesa → in_lavorazione → completata
+    const workflow = ["in_attesa", "in_lavorazione", "completata"];
     const currentIndex = workflow.indexOf(currentStatus);
     return currentIndex < workflow.length - 1 ? workflow[currentIndex + 1] : null;
   };
@@ -70,7 +71,6 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
   const getStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
       in_attesa: "Accetta",
-      accettazione: "Prendi in carico",
       in_lavorazione: "Completa",
       completata: "Completata",
     };

@@ -13,27 +13,21 @@ type KanbanBoardProps = {
 export function KanbanBoard({ perizie, isLoading, isPerito }: KanbanBoardProps) {
   // Filter perizie by status
   const inAttesa = perizie.filter((p) => p.status === "in_attesa");
-  const accettazione = perizie.filter((p) => p.status === "accettazione");
   const inLavorazione = perizie.filter((p) => p.status === "in_lavorazione");
   const completate = perizie.filter((p) => p.status === "completata");
 
+  // Colonne secondo PDF:
+  // Perito: Accettazione (in_attesa), In Lavorazione, Completata
+  // Leasing: In attesa (in_attesa), In lavorazione, Completata
   const columns = [
-    ...(isPerito ? [{
+    {
       id: "in_attesa",
-      title: "In Attesa",
+      title: isPerito ? "Accettazione" : "In attesa",
       perizie: inAttesa,
-      icon: Clock,
-      colorClass: "bg-muted/50 border-muted",
-      badgeVariant: "secondary" as const,
-    }] : []),
-    ...(isPerito ? [{
-      id: "accettazione",
-      title: "Accettazione",
-      perizie: accettazione,
-      icon: Inbox,
-      colorClass: "bg-info/10 border-info/30",
+      icon: isPerito ? Inbox : Clock,
+      colorClass: isPerito ? "bg-info/10 border-info/30" : "bg-muted/50 border-muted",
       badgeVariant: "default" as const,
-    }] : []),
+    },
     {
       id: "in_lavorazione",
       title: "In Lavorazione",
@@ -61,7 +55,7 @@ export function KanbanBoard({ perizie, isLoading, isPerito }: KanbanBoardProps) 
   }
 
   return (
-    <div className={`grid gap-6 ${isPerito ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}>
+    <div className="grid gap-6 lg:grid-cols-3">
       {columns.map((column) => {
         const Icon = column.icon;
         return (

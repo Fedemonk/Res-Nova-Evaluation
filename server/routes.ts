@@ -152,7 +152,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Validate status value
       const statusSchema = z.object({
-        status: z.enum(["in_attesa", "accettazione", "in_lavorazione", "completata"]),
+        status: z.enum(["in_attesa", "in_lavorazione", "completata"]),
       });
 
       const validation = statusSchema.safeParse(req.body);
