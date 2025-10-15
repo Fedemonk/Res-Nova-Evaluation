@@ -9,7 +9,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { NewPeriziaDialog } from "@/components/new-perizia-dialog";
 import { Button } from "@/components/ui/button";
 import { Plus, FileSpreadsheet } from "lucide-react";
-import logoPath from "@assets/RESNOVA - Blu Navy_1760522123503.jpg";
+import logoPath from "@assets/RESNOVA - Blu Navy-Photoroom_1760536196759.png";
 
 export type FilterValues = {
   societa?: string;

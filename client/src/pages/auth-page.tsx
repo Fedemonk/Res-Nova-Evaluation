@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Loader2, ArrowRight, CheckCircle2 } from "lucide-react";
-import logoPath from "@assets/RESNOVA - Blu Navy_1760522123503.jpg";
+import logoPath from "@assets/RESNOVA - Blu Navy-Photoroom_1760536196759.png";
 
 export default function AuthPage() {
   const { user, loginMutation, registerMutation } = useAuth();
@@ -58,11 +58,11 @@ export default function AuthPage() {
               <div className="absolute -inset-4 bg-gradient-to-r from-primary/20 via-primary/10 to-transparent rounded-2xl blur-xl" />
               
               {/* Logo container */}
-              <div className="relative bg-gradient-to-br from-primary/5 to-transparent rounded-xl p-6 border border-primary/10">
+              <div className="relative bg-gradient-to-br from-primary/5 to-transparent rounded-xl p-8 border border-primary/10">
                 <img 
                   src={logoPath} 
                   alt="RESNOVA Logo" 
-                  className="h-20 w-auto object-contain mix-blend-normal dark:mix-blend-lighten"
+                  className="h-32 w-auto object-contain"
                   data-testid="img-logo"
                 />
               </div>
