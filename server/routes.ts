@@ -156,7 +156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         marca: z.string().optional(),
         modello: z.string().optional(),
         matricola: z.string().optional(),
-        annoCostruzione: z.coerce.number().optional(),
+        annoCostruzione: z.coerce.number().int().optional(),
         statoNuovoUsato: z.enum(["N", "U"]).optional(),
         tipologia: z.string().optional(),
         difficoltaAsporto: z.string().optional(),
@@ -166,17 +166,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
         noteAdempimenti: z.string().optional(),
         noteAttenzionare: z.string().optional(),
         valoreCongruo: z.string().optional(),
-        prezzoCongruo: z.coerce.number().optional(),
-        valoreCommerciante: z.coerce.number().optional(),
-        valoreUtilizzatore: z.coerce.number().optional(),
-        scoreOperazione: z.coerce.number().optional(),
+        // Decimal fields - keep as string to preserve precision
+        prezzoCongruo: z.string().optional(),
+        valoreCommerciante: z.string().optional(),
+        valoreUtilizzatore: z.string().optional(),
+        // Integer fields
+        scoreOperazione: z.coerce.number().int().optional(),
         depreciazioneUtilizzatore: z.any().optional(), // JSON
         depreciazioneCommerciante: z.any().optional(), // JSON
-        dataSopralluogo: z.string().optional(),
+        // Date fields - preprocess empty strings to null, then validate
+        dataRichiesta: z.preprocess(
+          (val) => (val === "" || val === undefined) ? undefined : val,
+          z.coerce.date().optional()
+        ),
+        dataConclusione: z.preprocess(
+          (val) => (val === "" || val === null || val === undefined) ? null : val,
+          z.union([z.coerce.date(), z.null()]).optional()
+        ),
+        dataSopralluogo: z.preprocess(
+          (val) => (val === "" || val === null || val === undefined) ? null : val,
+          z.union([z.coerce.date(), z.null()]).optional()
+        ),
         societaSopralluogo: z.string().optional(),
         indirizzoSopralluogo: z.string().optional(),
         referenteSopralluogo: z.string().optional(),
         descrizioneSopralluogo: z.string().optional(),
+      }).transform((data) => {
+        // Convert empty strings to undefined for optional fields, preserve explicit null for clearing
+        const cleaned: any = {};
+        for (const [key, value] of Object.entries(data)) {
+          if (value === "") {
+            cleaned[key] = undefined;
+          } else {
+            cleaned[key] = value;
+          }
+        }
+        return cleaned;
       });
 
       const validation = updatePeriziaSchema.safeParse(req.body);
@@ -187,7 +212,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const perizia = await storage.updatePerizia(req.params.id, validation.data);
+      // Filter out undefined values (Zod already converted dates and cleaned empty strings)
+      const cleanData = Object.fromEntries(
+        Object.entries(validation.data).filter(([_, value]) => value !== undefined)
+      );
+
+      const perizia = await storage.updatePerizia(req.params.id, cleanData);
 
       if (!perizia) {
         return res.status(404).json({ error: "Perizia non trovata" });

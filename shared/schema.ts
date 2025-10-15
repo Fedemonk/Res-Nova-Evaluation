@@ -95,6 +95,30 @@ export const insertPeriziaSchema = createInsertSchema(perizie).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  // Date fields - preprocess empty strings to null/undefined, then validate
+  dataRichiesta: z.preprocess(
+    (val) => (val === "" || val === undefined) ? undefined : val,
+    z.coerce.date().optional()
+  ),
+  dataConclusione: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined) ? null : val,
+    z.union([z.coerce.date(), z.null()]).optional()
+  ),
+  dataSopralluogo: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined) ? null : val,
+    z.union([z.coerce.date(), z.null()]).optional()
+  ),
+  
+  // Integer fields - safe to coerce to number
+  scoreOperazione: z.coerce.number().int().optional().nullable(),
+  annoCostruzione: z.coerce.number().int().optional().nullable(),
+  
+  // Decimal fields - keep as string to preserve precision (Drizzle decimal type)
+  importo: z.string().optional().nullable(),
+  prezzoCongruo: z.string().optional().nullable(),
+  valoreCommerciante: z.string().optional().nullable(),
+  valoreUtilizzatore: z.string().optional().nullable(),
 });
 
 export type InsertPerizia = z.infer<typeof insertPeriziaSchema>;
