@@ -504,46 +504,219 @@ export default function PeriziaDetailPage() {
             </CardContent>
           </Card>
 
-          {/* Tabelle Depreciation - Simplified JSON input */}
+          {/* Tabelle Depreciation - Visual Table Format */}
           <Card>
             <CardHeader>
               <CardTitle>Tabelle Depreciation</CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">Percentuali di depreciation per anno</p>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-6">
+              {/* Valore di vendita a utilizzatore finale */}
               <FormField
                 control={form.control}
                 name="depreciazioneUtilizzatore"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Depreciation Utilizzatore (JSON)</FormLabel>
-                    <FormControl>
-                      <Textarea 
-                        placeholder='{"anno1": 14, "anno2": 9, "anno3": 6, "anno4": 5, "anno5": 5}'
-                        rows={3}
-                        {...field} 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                render={({ field }) => {
+                  const parseValues = (jsonStr: string) => {
+                    try {
+                      const parsed = jsonStr ? JSON.parse(jsonStr) : {};
+                      return {
+                        anno1: parsed.anno1 || "",
+                        anno2: parsed.anno2 || "",
+                        anno3: parsed.anno3 || "",
+                        anno4: parsed.anno4 || "",
+                        anno5: parsed.anno5 || "",
+                      };
+                    } catch {
+                      return { anno1: "", anno2: "", anno3: "", anno4: "", anno5: "" };
+                    }
+                  };
+
+                  const values = parseValues(field.value || "");
+
+                  const updateValue = (anno: string, value: string) => {
+                    const current = parseValues(field.value || "");
+                    current[anno as keyof typeof current] = value;
+                    const filtered = Object.fromEntries(
+                      Object.entries(current).filter(([_, v]) => v !== "")
+                    );
+                    field.onChange(Object.keys(filtered).length > 0 ? JSON.stringify(filtered) : "");
+                  };
+
+                  return (
+                    <FormItem>
+                      <FormLabel className="text-base font-semibold">Valore di vendita a utilizzatore finale</FormLabel>
+                      <FormControl>
+                        <div className="overflow-hidden rounded-lg border border-border">
+                          <table className="w-full">
+                            <thead>
+                              <tr className="bg-muted/50">
+                                <th className="border-r border-border p-3 text-center font-semibold text-sm">Anno 1</th>
+                                <th className="border-r border-border p-3 text-center font-semibold text-sm">Anno 2</th>
+                                <th className="border-r border-border p-3 text-center font-semibold text-sm">Anno 3</th>
+                                <th className="border-r border-border p-3 text-center font-semibold text-sm">Anno 4</th>
+                                <th className="p-3 text-center font-semibold text-sm">Anno 5</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <td className="border-r border-border p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="14"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno1}
+                                    onChange={(e) => updateValue("anno1", e.target.value)}
+                                  />
+                                </td>
+                                <td className="border-r border-border p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="9"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno2}
+                                    onChange={(e) => updateValue("anno2", e.target.value)}
+                                  />
+                                </td>
+                                <td className="border-r border-border p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="6"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno3}
+                                    onChange={(e) => updateValue("anno3", e.target.value)}
+                                  />
+                                </td>
+                                <td className="border-r border-border p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="5"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno4}
+                                    onChange={(e) => updateValue("anno4", e.target.value)}
+                                  />
+                                </td>
+                                <td className="p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="5"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno5}
+                                    onChange={(e) => updateValue("anno5", e.target.value)}
+                                  />
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
 
+              {/* Valore di vendita a commercianti */}
               <FormField
                 control={form.control}
                 name="depreciazioneCommerciante"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Depreciation Commerciante (JSON)</FormLabel>
-                    <FormControl>
-                      <Textarea 
-                        placeholder='{"anno1": 10, "anno2": 5, "anno3": 2, "anno4": 1, "anno5": 1}'
-                        rows={3}
-                        {...field} 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                render={({ field }) => {
+                  const parseValues = (jsonStr: string) => {
+                    try {
+                      const parsed = jsonStr ? JSON.parse(jsonStr) : {};
+                      return {
+                        anno1: parsed.anno1 || "",
+                        anno2: parsed.anno2 || "",
+                        anno3: parsed.anno3 || "",
+                        anno4: parsed.anno4 || "",
+                        anno5: parsed.anno5 || "",
+                      };
+                    } catch {
+                      return { anno1: "", anno2: "", anno3: "", anno4: "", anno5: "" };
+                    }
+                  };
+
+                  const values = parseValues(field.value || "");
+
+                  const updateValue = (anno: string, value: string) => {
+                    const current = parseValues(field.value || "");
+                    current[anno as keyof typeof current] = value;
+                    const filtered = Object.fromEntries(
+                      Object.entries(current).filter(([_, v]) => v !== "")
+                    );
+                    field.onChange(Object.keys(filtered).length > 0 ? JSON.stringify(filtered) : "");
+                  };
+
+                  return (
+                    <FormItem>
+                      <FormLabel className="text-base font-semibold">Valore di vendita a commercianti</FormLabel>
+                      <FormControl>
+                        <div className="overflow-hidden rounded-lg border border-border">
+                          <table className="w-full">
+                            <thead>
+                              <tr className="bg-muted/50">
+                                <th className="border-r border-border p-3 text-center font-semibold text-sm">Anno 1</th>
+                                <th className="border-r border-border p-3 text-center font-semibold text-sm">Anno 2</th>
+                                <th className="border-r border-border p-3 text-center font-semibold text-sm">Anno 3</th>
+                                <th className="border-r border-border p-3 text-center font-semibold text-sm">Anno 4</th>
+                                <th className="p-3 text-center font-semibold text-sm">Anno 5</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <td className="border-r border-border p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="10"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno1}
+                                    onChange={(e) => updateValue("anno1", e.target.value)}
+                                  />
+                                </td>
+                                <td className="border-r border-border p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="5"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno2}
+                                    onChange={(e) => updateValue("anno2", e.target.value)}
+                                  />
+                                </td>
+                                <td className="border-r border-border p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="2"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno3}
+                                    onChange={(e) => updateValue("anno3", e.target.value)}
+                                  />
+                                </td>
+                                <td className="border-r border-border p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="1"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno4}
+                                    onChange={(e) => updateValue("anno4", e.target.value)}
+                                  />
+                                </td>
+                                <td className="p-2">
+                                  <Input
+                                    type="number"
+                                    placeholder="1"
+                                    className="text-center border-0 focus-visible:ring-1"
+                                    value={values.anno5}
+                                    onChange={(e) => updateValue("anno5", e.target.value)}
+                                  />
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
             </CardContent>
           </Card>
