@@ -159,10 +159,45 @@ npm run db:studio  # Drizzle Studio UI per DB
 
 7. **Architect Review**: Tutti i fix approvati - no security issues, type safety garantita
 
+### PDF Generation & Email Notifications (Ottobre 2025)
+
+8. **Tabelle Deprezzamento UI**:
+   - Rinominato da "Tabelle Depreciation" a "Tabelle deprezzamento"
+   - Visualizzazione come tabelle HTML formattate con celle editabili
+   - Input numerici per anno1-anno5 con placeholder values
+   - Conversione automatica a/da JSON per storage database
+
+9. **Auto-redirect dopo Save**:
+   - Dopo salvataggio perizia, redirect automatico a dashboard dopo 800ms
+   - Migliora UX evitando click manuale su "Torna indietro"
+
+10. **PDF Download Feature**:
+    - **Endpoint**: `GET /api/perizie/:id/pdf` (require auth)
+    - **Requisiti**: Solo perizie con status "completata"
+    - **Generazione PDF**: PDFKit con layout completo (header RESNOVA, sezioni, tabelle deprezzamento)
+    - **UI Perito**: Dropdown menu "Scarica PDF" (asChild button pattern)
+    - **UI Leasing**: Button dedicato "Scarica PDF" (solo proprie perizie)
+    - File scaricato: `perizia_{contratto}.pdf`
+
+11. **Email Notification System**:
+    - **Integrazione Resend**: Configurata per invio email transazionali
+    - **Trigger**: Automatico quando perizia passa a status "completata"
+    - **Condizione**: Solo se campo `emailNotifica` è valorizzato
+    - **Template**: Email HTML con info contratto/società e link accesso piattaforma
+    - **Error Handling**: Email failure non blocca workflow (logged only)
+    - File: `server/resend-client.ts` con `getUncachableResendClient()`
+
+12. **E2E Testing PDF & Email**:
+    - Test Playwright completo workflow: accetta → modifica dettagli → completa → download PDF
+    - Verificato per entrambi i ruoli (perito e leasing)
+    - Network requests 200 OK per PDF endpoint
+
 ## Note per Future Sessioni
 
 - **Type Safety Pattern**: Usare `z.preprocess` per date fields, `z.string()` per decimal, `z.coerce.number().int()` per integer
 - **Workflow**: 3 stati (in_attesa, in_lavorazione, completata) - status allineato a requisiti PDF
 - **Edit Perizie**: Solo periti possono editare dettagli, solo perizie in_lavorazione
+- **PDF Download**: Solo perizie completate, auth required, endpoint `/api/perizie/:id/pdf`
+- **Email**: Resend integration, invio automatico su completamento (se emailNotifica presente)
 - Demo users: admin/admin (perito), client/client (leasing)
-- **TODO**: Task 5 (Export Excel dettagli completi), Task 7 (PDF Generation endpoint + UI)
+- **TODO Futuri**: Export Excel con dettagli completi, caching Resend credentials, admin UI per email failures

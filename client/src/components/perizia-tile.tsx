@@ -148,9 +148,11 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
                 Visualizza Dettagli
               </DropdownMenuItem>
               {perizia.status === "completata" && (
-                <DropdownMenuItem onClick={handleDownloadPDF} data-testid="menu-download">
-                  <FileText className="h-4 w-4 mr-2" />
-                  Scarica PDF
+                <DropdownMenuItem asChild data-testid="menu-download">
+                  <button onClick={handleDownloadPDF} className="w-full flex items-center">
+                    <FileText className="h-4 w-4 mr-2" />
+                    Scarica PDF
+                  </button>
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
