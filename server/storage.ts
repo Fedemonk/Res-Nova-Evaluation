@@ -99,8 +99,8 @@ export class DatabaseStorage implements IStorage {
       conditions.push(lte(perizie.dataRichiesta, new Date(filters.dataTo)));
     }
 
-    // Role-based filtering: clients only see their own perizie
-    if (filters?.userRole === "client" && filters?.userId) {
+    // Role-based filtering: enti leasing only see their own perizie
+    if (filters?.userRole === "leasing" && filters?.userId) {
       conditions.push(eq(perizie.createdBy, filters.userId));
     }
 

@@ -37,7 +37,8 @@ export default function HomePage() {
     },
   });
 
-  const isInternal = user?.role === "internal";
+  const isPerito = user?.role === "perito";
+  const isLeasing = user?.role === "leasing";
 
   const handleExportExcel = () => {
     // Export functionality will be implemented in backend
@@ -83,9 +84,9 @@ export default function HomePage() {
                 Dashboard Perizie
               </h2>
               <p className="text-sm text-muted-foreground">
-                {isInternal 
+                {isPerito 
                   ? "Gestisci tutte le perizie dalla richiesta al completamento" 
-                  : "Visualizza lo stato delle tue perizie"}
+                  : "Monitora lo stato delle tue richieste perizie"}
               </p>
             </div>
             
@@ -100,16 +101,15 @@ export default function HomePage() {
                 Estrai Dati
               </Button>
               
-              {isInternal && (
-                <Button
-                  onClick={() => setIsNewPeriziaOpen(true)}
-                  data-testid="button-new-perizia"
-                  className="hover-elevate active-elevate-2"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Nuova Perizia
-                </Button>
-              )}
+              {/* Sia enti leasing che periti possono creare richieste perizie */}
+              <Button
+                onClick={() => setIsNewPeriziaOpen(true)}
+                data-testid="button-new-perizia"
+                className="hover-elevate active-elevate-2"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                {isLeasing ? "Nuova Richiesta" : "Nuova Perizia"}
+              </Button>
             </div>
           </div>
 
@@ -120,17 +120,15 @@ export default function HomePage() {
         <KanbanBoard 
           perizie={perizie} 
           isLoading={isLoading} 
-          isInternal={isInternal}
+          isPerito={isPerito}
         />
       </main>
 
       {/* New Perizia Dialog */}
-      {isInternal && (
-        <NewPeriziaDialog
-          open={isNewPeriziaOpen}
-          onOpenChange={setIsNewPeriziaOpen}
-        />
-      )}
+      <NewPeriziaDialog
+        open={isNewPeriziaOpen}
+        onOpenChange={setIsNewPeriziaOpen}
+      />
     </div>
   );
 }

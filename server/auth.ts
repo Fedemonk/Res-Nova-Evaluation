@@ -89,13 +89,13 @@ export function setupAuth(app: Express) {
       return res.status(400).send("Username già esistente");
     }
 
-    // Security: Never trust client-provided role - always set to 'client'
-    // Internal users must be created by an administrator
+    // Security: Never trust client-provided role - always set to 'leasing'
+    // Perito users must be created by an administrator
     const user = await storage.createUser({
       username: validation.data.username,
       password: await hashPassword(validation.data.password),
       fullName: validation.data.fullName,
-      role: "client", // Always client for public registration
+      role: "leasing", // Always leasing (ente leasing) for public registration
     });
 
     req.login(user, (err) => {

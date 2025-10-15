@@ -25,7 +25,14 @@ export function UserMenu() {
         .slice(0, 2)
     : user.username.slice(0, 2).toUpperCase();
 
-  const isInternal = user.role === "internal";
+  const isPerito = user.role === "perito";
+  const isLeasing = user.role === "leasing";
+
+  const getRoleLabel = () => {
+    if (isPerito) return "Perito / Azienda";
+    if (isLeasing) return "Ente Leasing";
+    return user.role;
+  };
 
   return (
     <DropdownMenu>
@@ -49,7 +56,7 @@ export function UserMenu() {
               {user.fullName || user.username}
             </p>
             <p className="text-xs leading-none text-muted-foreground">
-              @{user.username}
+              {getRoleLabel()}
             </p>
           </div>
         </DropdownMenuLabel>
@@ -58,12 +65,12 @@ export function UserMenu() {
           <User className="mr-2 h-4 w-4" />
           <span>Profilo</span>
         </DropdownMenuItem>
-        {isInternal && (
+        {isPerito && (
           <DropdownMenuItem disabled>
             <Shield className="mr-2 h-4 w-4" />
             <span className="flex items-center gap-2">
-              Utente Interno
-              <span className="text-xs bg-gold/20 text-gold px-2 py-0.5 rounded">Admin</span>
+              Gestione Completa
+              <span className="text-xs bg-gold/20 text-gold px-2 py-0.5 rounded">Perito</span>
             </span>
           </DropdownMenuItem>
         )}

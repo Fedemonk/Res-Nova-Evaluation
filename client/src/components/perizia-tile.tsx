@@ -25,10 +25,10 @@ import { it } from "date-fns/locale";
 
 type PeriziaTileProps = {
   perizia: Perizia;
-  isInternal: boolean;
+  isPerito: boolean;
 };
 
-export function PeriziaTile({ perizia, isInternal }: PeriziaTileProps) {
+export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
   const { toast } = useToast();
 
   const updateStatusMutation = useMutation({
@@ -100,7 +100,7 @@ export function PeriziaTile({ perizia, isInternal }: PeriziaTileProps) {
           </div>
         </div>
 
-        {isInternal && (
+        {isPerito && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8" data-testid="button-menu">
@@ -150,7 +150,7 @@ export function PeriziaTile({ perizia, isInternal }: PeriziaTileProps) {
       </div>
 
       {/* Actions */}
-      {isInternal && nextStatus && (
+      {isPerito && nextStatus && (
         <Button
           onClick={() => updateStatusMutation.mutate(nextStatus)}
           disabled={updateStatusMutation.isPending}
@@ -163,7 +163,7 @@ export function PeriziaTile({ perizia, isInternal }: PeriziaTileProps) {
         </Button>
       )}
 
-      {!isInternal && perizia.status === "completata" && (
+      {!isPerito && perizia.status === "completata" && (
         <Button
           variant="outline"
           className="w-full mt-2 hover-elevate active-elevate-2"

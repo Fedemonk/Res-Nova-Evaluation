@@ -7,10 +7,10 @@ import { Loader2, Inbox, ClipboardList, Clock, CheckCircle } from "lucide-react"
 type KanbanBoardProps = {
   perizie: Perizia[];
   isLoading: boolean;
-  isInternal: boolean;
+  isPerito: boolean;
 };
 
-export function KanbanBoard({ perizie, isLoading, isInternal }: KanbanBoardProps) {
+export function KanbanBoard({ perizie, isLoading, isPerito }: KanbanBoardProps) {
   // Filter perizie by status
   const inAttesa = perizie.filter((p) => p.status === "in_attesa");
   const accettazione = perizie.filter((p) => p.status === "accettazione");
@@ -18,7 +18,7 @@ export function KanbanBoard({ perizie, isLoading, isInternal }: KanbanBoardProps
   const completate = perizie.filter((p) => p.status === "completata");
 
   const columns = [
-    ...(isInternal ? [{
+    ...(isPerito ? [{
       id: "in_attesa",
       title: "In Attesa",
       perizie: inAttesa,
@@ -26,7 +26,7 @@ export function KanbanBoard({ perizie, isLoading, isInternal }: KanbanBoardProps
       colorClass: "bg-muted/50 border-muted",
       badgeVariant: "secondary" as const,
     }] : []),
-    ...(isInternal ? [{
+    ...(isPerito ? [{
       id: "accettazione",
       title: "Accettazione",
       perizie: accettazione,
@@ -61,7 +61,7 @@ export function KanbanBoard({ perizie, isLoading, isInternal }: KanbanBoardProps
   }
 
   return (
-    <div className={`grid gap-6 ${isInternal ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}>
+    <div className={`grid gap-6 ${isPerito ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}>
       {columns.map((column) => {
         const Icon = column.icon;
         return (
@@ -92,7 +92,7 @@ export function KanbanBoard({ perizie, isLoading, isInternal }: KanbanBoardProps
                     <PeriziaTile
                       key={perizia.id}
                       perizia={perizia}
-                      isInternal={isInternal}
+                      isPerito={isPerito}
                     />
                   ))
                 )}

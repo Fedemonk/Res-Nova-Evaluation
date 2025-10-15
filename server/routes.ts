@@ -100,8 +100,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Perizia non trovata" });
       }
 
-      // Check permissions: clients can only see their own perizie
-      if (req.user!.role === "client" && perizia.createdBy !== req.user!.id) {
+      // Check permissions: enti leasing can only see their own perizie
+      if (req.user!.role === "leasing" && perizia.createdBy !== req.user!.id) {
         return res.status(403).json({ error: "Non autorizzato" });
       }
 
@@ -145,8 +145,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // PATCH /api/perizie/:id/status - Update perizia status (with validation)
   app.patch("/api/perizie/:id/status", requireAuth, async (req, res) => {
     try {
-      // Only internal users can update status
-      if (req.user!.role !== "internal") {
+      // Only periti can update status (gestiscono il workflow)
+      if (req.user!.role !== "perito") {
         return res.status(403).json({ error: "Non autorizzato" });
       }
 
@@ -179,8 +179,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // DELETE /api/perizie/:id - Delete perizia
   app.delete("/api/perizie/:id", requireAuth, async (req, res) => {
     try {
-      // Only internal users can delete
-      if (req.user!.role !== "internal") {
+      // Only periti can delete
+      if (req.user!.role !== "perito") {
         return res.status(403).json({ error: "Non autorizzato" });
       }
 
