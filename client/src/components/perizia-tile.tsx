@@ -2,6 +2,7 @@ import { Perizia } from "@shared/schema";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
 import { 
   Building2, 
   User, 
@@ -9,6 +10,7 @@ import {
   Euro, 
   ArrowRight,
   FileText,
+  Edit,
   MoreVertical 
 } from "lucide-react";
 import {
@@ -150,18 +152,34 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
       </div>
 
       {/* Actions */}
-      {isPerito && nextStatus && (
-        <Button
-          onClick={() => updateStatusMutation.mutate(nextStatus)}
-          disabled={updateStatusMutation.isPending}
-          className="w-full mt-2 hover-elevate active-elevate-2"
-          size="sm"
-          data-testid="button-advance-status"
-        >
-          {getStatusLabel(perizia.status)}
-          <ArrowRight className="h-4 w-4 ml-2" />
-        </Button>
-      )}
+      <div className="space-y-2">
+        {isPerito && perizia.status === "in_lavorazione" && (
+          <Link href={`/perizie/${perizia.id}`}>
+            <Button
+              variant="outline"
+              className="w-full hover-elevate active-elevate-2"
+              size="sm"
+              data-testid="button-edit-details"
+            >
+              <Edit className="h-4 w-4 mr-2" />
+              Modifica Dettagli
+            </Button>
+          </Link>
+        )}
+        
+        {isPerito && nextStatus && (
+          <Button
+            onClick={() => updateStatusMutation.mutate(nextStatus)}
+            disabled={updateStatusMutation.isPending}
+            className="w-full hover-elevate active-elevate-2"
+            size="sm"
+            data-testid="button-advance-status"
+          >
+            {getStatusLabel(perizia.status)}
+            <ArrowRight className="h-4 w-4 ml-2" />
+          </Button>
+        )}
+      </div>
 
       {!isPerito && perizia.status === "completata" && (
         <Button

@@ -32,6 +32,7 @@ export interface IStorage {
   }): Promise<Perizia[]>;
   getPerizia(id: string): Promise<Perizia | undefined>;
   createPerizia(perizia: InsertPerizia): Promise<Perizia>;
+  updatePerizia(id: string, data: Partial<InsertPerizia>): Promise<Perizia | undefined>;
   updatePeriziaStatus(id: string, status: string): Promise<Perizia | undefined>;
   deletePerizia(id: string): Promise<void>;
   
@@ -123,6 +124,18 @@ export class DatabaseStorage implements IStorage {
       .values(insertPerizia)
       .returning();
     return perizia;
+  }
+
+  async updatePerizia(id: string, data: Partial<InsertPerizia>): Promise<Perizia | undefined> {
+    const [perizia] = await db
+      .update(perizie)
+      .set({ 
+        ...data, 
+        updatedAt: new Date(),
+      })
+      .where(eq(perizie.id, id))
+      .returning();
+    return perizia || undefined;
   }
 
   async updatePeriziaStatus(id: string, status: string): Promise<Perizia | undefined> {

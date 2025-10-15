@@ -38,6 +38,7 @@ const periziaFormSchema = z.object({
   contratto: z.string().min(1, "Contratto richiesto"),
   societa: z.string().min(1, "Società richiesta"),
   richiedente: z.string().min(1, "Richiedente richiesto"),
+  dataRichiesta: z.string().optional(), // Campo modificabile come da PDF
   emailNotifica: z.string().email("Email non valida").optional().or(z.literal("")),
   tipo: z.enum(["desk", "full"]),
   categoria: z.enum(["new_business", "remarketing"]),
@@ -86,8 +87,8 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
 
   const createPeriziaMutation = useMutation({
     mutationFn: async (data: PeriziaFormValues) => {
-      const status = saveMode === "draft" ? "in_attesa" : "accettazione";
-      await apiRequest("POST", "/api/perizie", { ...data, status });
+      // Tutte le nuove perizie iniziano in "in_attesa"
+      await apiRequest("POST", "/api/perizie", { ...data, status: "in_attesa" });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/perizie"] });
@@ -199,6 +200,20 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
                         <FormLabel>Richiedente *</FormLabel>
                         <FormControl>
                           <Input placeholder="Mario Rossi" {...field} data-testid="input-richiedente" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="dataRichiesta"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Data Richiesta</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} data-testid="input-data-richiesta" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

@@ -142,6 +142,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // PATCH /api/perizie/:id - Update perizia details
+  app.patch("/api/perizie/:id", requireAuth, async (req, res) => {
+    try {
+      // Only periti can update perizia details
+      if (req.user!.role !== "perito") {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+
+      // Schema for update - only allowed fields (excludes: id, status, createdBy, createdAt, updatedAt)
+      const updatePeriziaSchema = z.object({
+        descrizione: z.string().optional(),
+        marca: z.string().optional(),
+        modello: z.string().optional(),
+        matricola: z.string().optional(),
+        annoCostruzione: z.coerce.number().optional(),
+        statoNuovoUsato: z.enum(["N", "U"]).optional(),
+        tipologia: z.string().optional(),
+        difficoltaAsporto: z.string().optional(),
+        ricezione_mercato: z.string().optional(),
+        descrizioneCespite: z.string().optional(),
+        noteRicollocamento: z.string().optional(),
+        noteAdempimenti: z.string().optional(),
+        noteAttenzionare: z.string().optional(),
+        valoreCongruo: z.string().optional(),
+        prezzoCongruo: z.coerce.number().optional(),
+        valoreCommerciante: z.coerce.number().optional(),
+        valoreUtilizzatore: z.coerce.number().optional(),
+        scoreOperazione: z.coerce.number().optional(),
+        depreciazioneUtilizzatore: z.any().optional(), // JSON
+        depreciazioneCommerciante: z.any().optional(), // JSON
+        dataSopralluogo: z.string().optional(),
+        societaSopralluogo: z.string().optional(),
+        indirizzoSopralluogo: z.string().optional(),
+        referenteSopralluogo: z.string().optional(),
+        descrizioneSopralluogo: z.string().optional(),
+      });
+
+      const validation = updatePeriziaSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Dati non validi", 
+          details: validation.error.errors 
+        });
+      }
+
+      const perizia = await storage.updatePerizia(req.params.id, validation.data);
+
+      if (!perizia) {
+        return res.status(404).json({ error: "Perizia non trovata" });
+      }
+
+      res.json(perizia);
+    } catch (error) {
+      console.error("Error updating perizia:", error);
+      res.status(500).json({ error: "Errore nell'aggiornamento della perizia" });
+    }
+  });
+
   // PATCH /api/perizie/:id/status - Update perizia status (with validation)
   app.patch("/api/perizie/:id/status", requireAuth, async (req, res) => {
     try {

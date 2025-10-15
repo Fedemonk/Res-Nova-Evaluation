@@ -1,0 +1,658 @@
+import { useParams, useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Perizia } from "@shared/schema";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loader2, Save, ArrowLeft } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+
+// Schema per modifica perizia in lavorazione
+const periziaDetailSchema = z.object({
+  // Descrizione sintetica
+  descrizione: z.string().optional(),
+  marca: z.string().optional(),
+  modello: z.string().optional(),
+  matricola: z.string().optional(),
+  annoCostruzione: z.string().optional(),
+  statoNuovoUsato: z.enum(["N", "U"]).optional(),
+  
+  // Classificazione
+  tipologia: z.string().optional(),
+  difficoltaAsporto: z.string().optional(),
+  ricezione_mercato: z.string().optional(),
+  
+  // Descrizioni dettagliate
+  descrizioneCespite: z.string().optional(),
+  noteRicollocamento: z.string().optional(),
+  noteAdempimenti: z.string().optional(),
+  noteAttenzionare: z.string().optional(),
+  
+  // Valutazioni
+  valoreCongruo: z.string().optional(),
+  prezzoCongruo: z.string().optional(),
+  valoreCommerciante: z.string().optional(),
+  valoreUtilizzatore: z.string().optional(),
+  scoreOperazione: z.string().optional(),
+  
+  // Tabelle depreciation (JSON)
+  depreciazioneUtilizzatore: z.string().optional(), // JSON string: {"anno1": 14, "anno2": 9, ...}
+  depreciazioneCommerciante: z.string().optional(),
+  
+  // Sopralluogo (solo FULL)
+  dataSopralluogo: z.string().optional(),
+  societaSopralluogo: z.string().optional(),
+  indirizzoSopralluogo: z.string().optional(),
+  referenteSopralluogo: z.string().optional(),
+  descrizioneSopralluogo: z.string().optional(),
+});
+
+type PeriziaDetailValues = z.infer<typeof periziaDetailSchema>;
+
+export default function PeriziaDetailPage() {
+  const { id } = useParams();
+  const [, navigate] = useLocation();
+  const { user } = useAuth();
+  const { toast } = useToast();
+
+  // Redirect se non perito
+  if (user?.role !== "perito") {
+    navigate("/");
+    return <div>Reindirizzamento...</div>;
+  }
+
+  const { data: perizia, isLoading } = useQuery<Perizia>({
+    queryKey: ["/api/perizie", id],
+    queryFn: async () => {
+      const response = await fetch(`/api/perizie/${id}`);
+      if (!response.ok) throw new Error("Perizia non trovata");
+      return response.json();
+    },
+  });
+
+  const form = useForm<PeriziaDetailValues>({
+    resolver: zodResolver(periziaDetailSchema),
+    values: perizia ? {
+      descrizione: perizia.descrizione || "",
+      marca: perizia.marca || "",
+      modello: perizia.modello || "",
+      matricola: perizia.matricola || "",
+      annoCostruzione: perizia.annoCostruzione?.toString() || "",
+      statoNuovoUsato: perizia.statoNuovoUsato as "N" | "U" | undefined,
+      tipologia: perizia.tipologia || "",
+      difficoltaAsporto: perizia.difficoltaAsporto || "",
+      ricezione_mercato: perizia.ricezione_mercato || "",
+      descrizioneCespite: perizia.descrizioneCespite || "",
+      noteRicollocamento: perizia.noteRicollocamento || "",
+      noteAdempimenti: perizia.noteAdempimenti || "",
+      noteAttenzionare: perizia.noteAttenzionare || "",
+      valoreCongruo: perizia.valoreCongruo || "",
+      prezzoCongruo: perizia.prezzoCongruo?.toString() || "",
+      valoreCommerciante: perizia.valoreCommerciante?.toString() || "",
+      valoreUtilizzatore: perizia.valoreUtilizzatore?.toString() || "",
+      scoreOperazione: perizia.scoreOperazione?.toString() || "",
+      depreciazioneUtilizzatore: perizia.depreciazioneUtilizzatore ? JSON.stringify(perizia.depreciazioneUtilizzatore) : "",
+      depreciazioneCommerciante: perizia.depreciazioneCommerciante ? JSON.stringify(perizia.depreciazioneCommerciante) : "",
+      dataSopralluogo: perizia.dataSopralluogo ? new Date(perizia.dataSopralluogo).toISOString().split('T')[0] : "",
+      societaSopralluogo: perizia.societaSopralluogo || "",
+      indirizzoSopralluogo: perizia.indirizzoSopralluogo || "",
+      referenteSopralluogo: perizia.referenteSopralluogo || "",
+      descrizioneSopralluogo: perizia.descrizioneSopralluogo || "",
+    } : undefined,
+  });
+
+  const updatePeriziaMutation = useMutation({
+    mutationFn: async (data: PeriziaDetailValues) => {
+      try {
+        // Parse JSON fields with validation
+        const payload = {
+          ...data,
+          depreciazioneUtilizzatore: data.depreciazioneUtilizzatore ? JSON.parse(data.depreciazioneUtilizzatore) : null,
+          depreciazioneCommerciante: data.depreciazioneCommerciante ? JSON.parse(data.depreciazioneCommerciante) : null,
+        };
+        await apiRequest("PATCH", `/api/perizie/${id}`, payload);
+      } catch (error) {
+        if (error instanceof SyntaxError) {
+          throw new Error("JSON non valido nelle tabelle depreciation. Usa formato: {\"anno1\": 14, \"anno2\": 9, ...}");
+        }
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/perizie"] });
+      toast({
+        title: "Perizia aggiornata",
+        description: "I dettagli della perizia sono stati salvati con successo",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Errore",
+        description: "Impossibile aggiornare la perizia",
+        variant: "destructive",
+      });
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!perizia) {
+    return <div>Perizia non trovata</div>;
+  }
+
+  return (
+    <div className="container mx-auto px-6 py-8">
+      <Button
+        variant="ghost"
+        onClick={() => navigate("/")}
+        className="mb-6"
+        data-testid="button-back"
+      >
+        <ArrowLeft className="h-4 w-4 mr-2" />
+        Torna alla Dashboard
+      </Button>
+
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold text-foreground mb-2">
+          Dettaglio Perizia - {perizia.contratto}
+        </h1>
+        <div className="flex items-center gap-2">
+          <Badge>{perizia.tipo.toUpperCase()}</Badge>
+          <Badge>{perizia.categoria === "new_business" ? "New Business" : "Remarketing"}</Badge>
+          <Badge variant="outline">{perizia.societa}</Badge>
+        </div>
+      </div>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit((data) => updatePeriziaMutation.mutate(data))} className="space-y-6">
+          
+          {/* Descrizione Sintetica */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Descrizione Sintetica</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="descrizione"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Descrizione</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Un tornio per metallo" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="marca"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Marca</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Okuma" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="modello"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Modello</FormLabel>
+                    <FormControl>
+                      <Input placeholder="OPK500" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="matricola"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Matricola</FormLabel>
+                    <FormControl>
+                      <Input placeholder="12345" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="annoCostruzione"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Anno di Costruzione</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="2024" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="statoNuovoUsato"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Stato Nuovo/Usato</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Seleziona stato" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="N">Nuovo (N)</SelectItem>
+                        <SelectItem value="U">Usato (U)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Classificazione */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Classificazione</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-3 gap-4">
+              <FormField
+                control={form.control}
+                name="tipologia"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Tipologia</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Strumentale" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="difficoltaAsporto"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Difficoltà Asporto</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Semplice" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="ricezione_mercato"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Ricezione Mercato</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Ricettivo" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Descrizioni Dettagliate */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Descrizioni Dettagliate</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <FormField
+                control={form.control}
+                name="descrizioneCespite"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Descrizione Cespite</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Un tornio per metallo, prodotto da Okuma, modello OPK500, gestito da CNC Fanuc..."
+                        rows={4}
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="noteRicollocamento"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Note Ricollocamento</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Si tratta di bene destinato ad un mercato secondario ricettivo..."
+                        rows={3}
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="noteAdempimenti"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Note Adempimenti</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Si tratta di bene soggetto e regolamentato dalla direttiva macchine..."
+                        rows={3}
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="noteAttenzionare"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Note da Attenzionare</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Niente di specifico da rilevare"
+                        rows={2}
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Valutazioni */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Valutazioni</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="valoreCongruo"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Valore Congruo</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Seleziona" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="congruo">Congruo</SelectItem>
+                        <SelectItem value="non_congruo">Non Congruo</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="prezzoCongruo"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Prezzo Congruo (€)</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" placeholder="125000.00" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="valoreCommerciante"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Valore Commerciante (€)</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" placeholder="75000.00" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="valoreUtilizzatore"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Valore Utilizzatore (€)</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" placeholder="90000.00" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="scoreOperazione"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Score Operazione (1-10)</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="1" max="10" placeholder="9" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Tabelle Depreciation - Simplified JSON input */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Tabelle Depreciation</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <FormField
+                control={form.control}
+                name="depreciazioneUtilizzatore"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Depreciation Utilizzatore (JSON)</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder='{"anno1": 14, "anno2": 9, "anno3": 6, "anno4": 5, "anno5": 5}'
+                        rows={3}
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="depreciazioneCommerciante"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Depreciation Commerciante (JSON)</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder='{"anno1": 10, "anno2": 5, "anno3": 2, "anno4": 1, "anno5": 1}'
+                        rows={3}
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Dati Sopralluogo - Solo per FULL */}
+          {perizia.tipo === "full" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Dati Sopralluogo</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="dataSopralluogo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Data Sopralluogo</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="societaSopralluogo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Società Sopralluogo</FormLabel>
+                      <FormControl>
+                        <Input placeholder="F.I.S. Ingranaggi S.r.l." {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="indirizzoSopralluogo"
+                  render={({ field }) => (
+                    <FormItem className="col-span-2">
+                      <FormLabel>Indirizzo Sopralluogo</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Via Erio Benassi, 10 – 42124 Reggio Emilia (RE)" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="referenteSopralluogo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Referente Sopralluogo</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Mario Rossi" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="descrizioneSopralluogo"
+                  render={({ field }) => (
+                    <FormItem className="col-span-2">
+                      <FormLabel>Descrizione Sopralluogo</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          placeholder="Il sopralluogo è stato effettuato presso..."
+                          rows={4}
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          <div className="flex justify-end gap-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate("/")}
+              data-testid="button-cancel"
+            >
+              Annulla
+            </Button>
+            <Button
+              type="submit"
+              disabled={updatePeriziaMutation.isPending}
+              data-testid="button-save"
+            >
+              {updatePeriziaMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              <Save className="h-4 w-4 mr-2" />
+              Salva Modifiche
+            </Button>
+          </div>
+        </form>
+      </Form>
+    </div>
+  );
+}
