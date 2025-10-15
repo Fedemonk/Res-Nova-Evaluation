@@ -92,7 +92,7 @@ export default function AuthPage() {
             <img 
               src={logoPath} 
               alt="RESNOVA Logo" 
-              className="h-28 w-auto object-contain mx-auto mb-4"
+              className="h-36 w-auto object-contain mx-auto mb-4"
               data-testid="img-logo"
             />
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
