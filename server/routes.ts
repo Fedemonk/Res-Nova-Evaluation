@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { setupAuth } from "./auth";
 import { insertPeriziaSchema } from "@shared/schema";
 import { z } from "zod";
+import { generatePeriziaPDF } from "./pdf-generator";
+import { sendPeriziaCompletataEmail } from "./resend-client";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes (/api/register, /api/login, /api/logout, /api/user)
@@ -230,7 +232,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // PATCH /api/perizie/:id/status - Update perizia status (with validation)
+  // GET /api/perizie/:id/pdf - Download PDF for completed perizia
+  app.get("/api/perizie/:id/pdf", requireAuth, async (req, res) => {
+    try {
+      const perizia = await storage.getPerizia(req.params.id);
+      
+      if (!perizia) {
+        return res.status(404).json({ error: "Perizia non trovata" });
+      }
+
+      // Only completed perizie can be downloaded
+      if (perizia.status !== "completata") {
+        return res.status(400).json({ error: "Solo perizie completate possono essere scaricate" });
+      }
+
+      // Check permissions
+      if (req.user!.role === "leasing" && perizia.createdBy !== req.user!.id) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+
+      const pdfDoc = generatePeriziaPDF(perizia);
+      
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename=perizia_${perizia.contratto}.pdf`);
+      
+      pdfDoc.pipe(res);
+      pdfDoc.end();
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      res.status(500).json({ error: "Errore nella generazione del PDF" });
+    }
+  });
+
+  // PATCH /api/perizie/:id/status - Update perizia status (with validation & email notification)
   app.patch("/api/perizie/:id/status", requireAuth, async (req, res) => {
     try {
       // Only periti can update status (gestiscono il workflow)
@@ -255,6 +289,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (!perizia) {
         return res.status(404).json({ error: "Perizia non trovata" });
+      }
+
+      // Send email notification when perizia is completed
+      if (validation.data.status === "completata" && perizia.emailNotifica) {
+        try {
+          await sendPeriziaCompletataEmail(
+            perizia.emailNotifica,
+            perizia.contratto,
+            perizia.societa
+          );
+          console.log(`Email inviata a ${perizia.emailNotifica} per perizia ${perizia.contratto}`);
+        } catch (emailError) {
+          console.error("Errore invio email:", emailError);
+          // Non bloccare la risposta se l'email fallisce
+        }
       }
 
       res.json(perizia);
