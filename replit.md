@@ -10,14 +10,14 @@ RESNOVA è una piattaforma professionale B2B per la gestione e il processing di 
 
 ## Credenziali Demo
 
-- **Utente Interno (Admin):** username: `admin` / password: `admin`
-- **Cliente:** username: `client` / password: `client`
+- **Perito/Azienda (Gestione Completa):** username: `admin` / password: `admin`
+- **Ente Leasing (Richieste):** username: `client` / password: `client`
 
 ## Architettura
 
 ### Database (PostgreSQL)
-- **users**: id, username (unique), password (hashed con scrypt), fullName, role ('internal'/'client')
-- **perizie**: id, contratto (unique), societa, richiedente, dataRichiesta, tipo ('desk'/'full'), categoria ('new_business'/'remarketing'), status ('in_attesa'/'accettazione'/'in_lavorazione'/'completata'), importo, createdBy, plus campi opzionali per perizie FULL
+- **users**: id, username (unique), password (hashed con scrypt), fullName, role ('perito'/'leasing')
+- **perizie**: id, contratto (unique), societa, richiedente, dataRichiesta, tipo ('desk'/'full'), categoria ('new_business'/'remarketing'), status ('in_attesa'/'accettazione'/'in_lavorazione'/'completata'), importo, createdBy, emailNotifica (opzionale), plus campi opzionali per perizie FULL
 
 ### Backend (Express + TypeScript)
 - **server/auth.ts**: Autenticazione Passport con local strategy, hashing password con scrypt
@@ -36,42 +36,43 @@ RESNOVA è una piattaforma professionale B2B per la gestione e il processing di 
 
 ## Controllo Accessi (Role-Based)
 
-### Utenti Interni (role: 'internal')
+### Periti/Azienda (role: 'perito')
 - Vedono **4 colonne Kanban**: In Attesa → Accettazione → In Lavorazione → Completata
 - Possono **creare** nuove perizie
-- Possono **modificare status** perizie
+- Possono **modificare status** perizie (workflow completo)
 - Vedono **tutte le perizie** (indipendentemente dal creatore)
-- Accesso export dati
+- Accesso export dati completo
 
-### Clienti (role: 'client')
+### Enti Leasing (role: 'leasing')
 - Vedono **2 colonne Kanban**: In Lavorazione → Completata
-- **NON possono creare** perizie (solo visualizzazione)
-- **NON possono modificare** status
+- Possono **creare** richieste perizie (con dati e documentazione)
+- **NON possono modificare** status (solo visualizzazione stato)
 - Vedono **solo le proprie perizie** (dove sono createdBy)
 - Accesso export dati (solo proprie perizie)
 
 ## API Endpoints (Con Validazione Zod)
 
 ### Autenticazione
-- `POST /api/register` - Registrazione (username 3-50 chars, password min 6 chars, role forzato a 'client')
+- `POST /api/register` - Registrazione (username 3-50 chars, password min 6 chars, role forzato a 'leasing')
 - `POST /api/login` - Login con validazione credenziali
 - `POST /api/logout` - Logout e distruzione sessione
 - `GET /api/user` - Recupera utente corrente
 
 ### Perizie
-- `GET /api/perizie` - Lista perizie con filtri (role-aware)
-- `POST /api/perizie` - Crea perizia (solo internal, validazione completa)
-- `PATCH /api/perizie/:id/status` - Aggiorna status (solo internal, enum validation)
-- `DELETE /api/perizie/:id` - Elimina perizia (solo internal)
+- `GET /api/perizie` - Lista perizie con filtri (role-aware, case-insensitive search)
+- `POST /api/perizie` - Crea perizia (perito e leasing, validazione completa)
+- `PATCH /api/perizie/:id/status` - Aggiorna status (solo perito, enum validation)
+- `DELETE /api/perizie/:id` - Elimina perizia (solo perito)
 
 ## Sicurezza
 
 ✅ **Validazione Zod completa** su tutti gli endpoint mutating
-✅ **No privilege escalation**: registrazione pubblica crea sempre role='client'
+✅ **No privilege escalation**: registrazione pubblica crea sempre role='leasing'
 ✅ **Password hashing** con scrypt + random salt
 ✅ **Session-based auth** con express-session + PostgreSQL store
 ✅ **Role-based access control** su API e UI
 ✅ **Input sanitization** e validazione rigorosa
+✅ **Case-insensitive search** con PostgreSQL ilike per società/contratto/richiedente
 
 ## Design System
 
@@ -127,15 +128,21 @@ npm run db:studio  # Drizzle Studio UI per DB
 
 ## Modifiche Recenti (Ultima Sessione)
 
-1. **Security Fixes**: Aggiunta validazione Zod completa su `/api/register`, `/api/login`, `/api/perizie`, `/api/perizie/:id/status`
-2. **Privilege Escalation Fix**: Registrazione forza sempre role='client'
-3. **Testing**: E2E completo con successo per tutti i flussi utente
-4. **Architect Review**: Approvato senza vulnerabilità di sicurezza
+1. **Ricerca Case-Insensitive**: Implementata ricerca case-insensitive con PostgreSQL ilike per campi società, contratto, richiedente
+2. **Campo Email Notifiche**: Aggiunto campo emailNotifica opzionale a schema perizie per future notifiche automatiche
+3. **Ristrutturazione Ruoli** (BREAKING CHANGE):
+   - Rinominati ruoli per chiarezza: `client` → `leasing`, `internal` → `perito`
+   - Migrato database: UPDATE users SET role = 'perito'/'leasing' WHERE role = 'internal'/'client' (3 utenti aggiornati)
+   - Aggiornati tutti i componenti frontend: home-page, kanban-board, perizia-tile, user-menu
+   - Aggiornata tutta la logica backend: routes, auth, storage con nuovi ruoli
+4. **Funzionalità Enti Leasing**: Gli enti leasing possono ora creare richieste perizie (rimossa restrizione precedente)
+5. **Architect Review**: Approvato - refactoring completo e consistente, nessuna vulnerabilità
 
 ## Note per Future Sessioni
 
-- Il database PostgreSQL è già configurato e contiene dati demo
-- L'applicazione è production-ready e testata
+- Il database PostgreSQL è già configurato e contiene dati demo (ruoli migrati)
+- L'applicazione è production-ready con i nuovi ruoli 'perito'/'leasing'
 - Per nuove feature, seguire pattern schema-first: definire schema → API → UI
 - Mantenere validazione Zod su tutti gli endpoint mutating
-- Demo users sono hardcoded in DatabaseStorage per testing rapido
+- Demo users: admin/admin (perito), client/client (leasing)
+- Feature da implementare: Email notifiche (SMTP manuale), Download PDF perizie completate
