@@ -126,23 +126,43 @@ npm run db:studio  # Drizzle Studio UI per DB
 - Role-based access control
 - Registrazione con security validation
 
-## Modifiche Recenti (Ultima Sessione)
+## Modifiche Recenti (Ottobre 2025)
 
-1. **Ricerca Case-Insensitive**: Implementata ricerca case-insensitive con PostgreSQL ilike per campi società, contratto, richiedente
-2. **Campo Email Notifiche**: Aggiunto campo emailNotifica opzionale a schema perizie per future notifiche automatiche
-3. **Ristrutturazione Ruoli** (BREAKING CHANGE):
-   - Rinominati ruoli per chiarezza: `client` → `leasing`, `internal` → `perito`
-   - Migrato database: UPDATE users SET role = 'perito'/'leasing' WHERE role = 'internal'/'client' (3 utenti aggiornati)
-   - Aggiornati tutti i componenti frontend: home-page, kanban-board, perizia-tile, user-menu
-   - Aggiornata tutta la logica backend: routes, auth, storage con nuovi ruoli
-4. **Funzionalità Enti Leasing**: Gli enti leasing possono ora creare richieste perizie (rimossa restrizione precedente)
-5. **Architect Review**: Approvato - refactoring completo e consistente, nessuna vulnerabilità
+### Workflow Ristrutturazione & UI Dettaglio Perizie
+1. **Workflow 3-State (BREAKING CHANGE)**:
+   - Rimosso status 'accettazione', ora: `in_attesa` → `in_lavorazione` → `completata`
+   - Perito vede colonne: "Accettazione" (in_attesa), "In Lavorazione", "Completata"
+   - Leasing vede colonne: "In attesa" (in_attesa), "In lavorazione", "Completata"
+
+2. **Pagina Dettaglio Perizia** (`/perizie/:id`):
+   - Form completo con tutti i campi PDF: descrizione sintetica, classificazione, valutazioni, tabelle depreciation (JSON), dati sopralluogo (FULL)
+   - Accessibile solo per periti con perizie in status `in_lavorazione`
+   - Link "Modifica Dettagli" su card perizia
+
+3. **Endpoint PATCH /api/perizie/:id**:
+   - Update completo dettagli perizia (perito only)
+   - Validazione Zod con whitelist campi editabili (esclusi: status, createdBy, id, timestamps)
+
+### Type Safety & Validation Fixes
+4. **z.preprocess per Date Fields** (shared/schema.ts, server/routes.ts):
+   - Tutti i timestamp (dataRichiesta, dataConclusione, dataSopralluogo) con preprocessing
+   - Empty strings convertite a null/undefined PRIMA della validazione
+   - Malformed dates rejected con 400 error
+   - Explicit null supportato per clearing date opzionali
+
+5. **Decimal Precision Preservation**:
+   - insertPeriziaSchema: Campi decimal (importo, prezzoCongruo, valoreCommerciante, valoreUtilizzatore) come `z.string()`
+   - updatePeriziaSchema: Allineato - decimal come stringhe (no float conversion, no precision loss)
+   - Integer fields (scoreOperazione, annoCostruzione): `z.coerce.number().int()`
+
+6. **E2E Testing**: Workflow completo testato con Playwright - Leasing crea → Perito accetta → Compila dettagli → Completa
+
+7. **Architect Review**: Tutti i fix approvati - no security issues, type safety garantita
 
 ## Note per Future Sessioni
 
-- Il database PostgreSQL è già configurato e contiene dati demo (ruoli migrati)
-- L'applicazione è production-ready con i nuovi ruoli 'perito'/'leasing'
-- Per nuove feature, seguire pattern schema-first: definire schema → API → UI
-- Mantenere validazione Zod su tutti gli endpoint mutating
+- **Type Safety Pattern**: Usare `z.preprocess` per date fields, `z.string()` per decimal, `z.coerce.number().int()` per integer
+- **Workflow**: 3 stati (in_attesa, in_lavorazione, completata) - status allineato a requisiti PDF
+- **Edit Perizie**: Solo periti possono editare dettagli, solo perizie in_lavorazione
 - Demo users: admin/admin (perito), client/client (leasing)
-- Feature da implementare: Email notifiche (SMTP manuale), Download PDF perizie completate
+- **TODO**: Task 5 (Export Excel dettagli completi), Task 7 (PDF Generation endpoint + UI)
