@@ -1,0 +1,100 @@
+import { sql } from "drizzle-orm";
+import { pgTable, text, varchar, timestamp, decimal, jsonb, integer } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// Users table with role support (internal/client)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  username: text("username").notNull().unique(),
+  password: text("password").notNull(),
+  role: text("role").notNull().default("client"), // 'internal' or 'client'
+  fullName: text("full_name"),
+});
+
+export const insertUserSchema = createInsertSchema(users).pick({
+  username: true,
+  password: true,
+  role: true,
+  fullName: true,
+});
+
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type User = typeof users.$inferSelect;
+
+// Perizie (Appraisals) table
+export const perizie = pgTable("perizie", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  contratto: text("contratto").notNull(),
+  societa: text("societa").notNull(),
+  richiedente: text("richiedente").notNull(),
+  dataRichiesta: timestamp("data_richiesta").notNull().defaultNow(),
+  dataConclusione: timestamp("data_conclusione"),
+  
+  // Asset details
+  conduttore: text("conduttore"),
+  fornitore: text("fornitore"),
+  importo: decimal("importo", { precision: 12, scale: 2 }),
+  
+  // Perizia type and category
+  tipo: text("tipo").notNull(), // 'desk' or 'full'
+  categoria: text("categoria").notNull(), // 'new_business' or 'remarketing'
+  
+  // Status workflow
+  status: text("status").notNull().default("in_attesa"), // 'in_attesa', 'accettazione', 'in_lavorazione', 'completata'
+  
+  // Asset description
+  descrizione: text("descrizione"),
+  marca: text("marca"),
+  modello: text("modello"),
+  matricola: text("matricola"),
+  annoCostruzione: integer("anno_costruzione"),
+  statoNuovoUsato: text("stato_nuovo_usato"), // 'N' or 'U'
+  
+  // Analysis fields
+  tipologia: text("tipologia"), // 'strumentale', etc.
+  difficoltaAsporto: text("difficolta_asporto"),
+  ricezione_mercato: text("ricezione_mercato"),
+  
+  // Long text fields
+  descrizioneCespite: text("descrizione_cespite"),
+  noteRicollocamento: text("note_ricollocamento"),
+  noteAdempimenti: text("note_adempimenti"),
+  noteAttenzionare: text("note_attenzionare"),
+  
+  // Valuation fields
+  valoreCongruo: text("valore_congruo"), // 'congruo', 'non_congruo'
+  prezzoCongruo: decimal("prezzo_congruo", { precision: 12, scale: 2 }),
+  valoreCommerciante: decimal("valore_commerciante", { precision: 12, scale: 2 }),
+  valoreUtilizzatore: decimal("valore_utilizzatore", { precision: 12, scale: 2 }),
+  scoreOperazione: integer("score_operazione"),
+  
+  // Depreciation tables (stored as JSON)
+  depreciazioneUtilizzatore: jsonb("depreciazione_utilizzatore"), // {anno1: 14, anno2: 9, ...}
+  depreciazioneCommerciante: jsonb("depreciazione_commerciante"),
+  
+  // FULL perizia specific - sopralluogo data
+  dataSopralluogo: timestamp("data_sopralluogo"),
+  societaSopralluogo: text("societa_sopralluogo"),
+  indirizzoSopralluogo: text("indirizzo_sopralluogo"),
+  referenteSopralluogo: text("referente_sopralluogo"),
+  descrizioneSopralluogo: text("descrizione_sopralluogo"),
+  
+  // Documentation (array of document types)
+  documentazione: jsonb("documentazione"), // ['dichiarazione_conformita', 'conferma_ordine', 'offerta']
+  note: text("note"),
+  
+  // Metadata
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertPeriziaSchema = createInsertSchema(perizie).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPerizia = z.infer<typeof insertPeriziaSchema>;
+export type Perizia = typeof perizie.$inferSelect;

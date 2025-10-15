@@ -1,0 +1,146 @@
+import { 
+  type User, 
+  type InsertUser, 
+  users, 
+  type Perizia, 
+  type InsertPerizia,
+  perizie 
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, gte, lte, or, like, desc } from "drizzle-orm";
+import session from "express-session";
+import connectPg from "connect-pg-simple";
+import { pool } from "./db";
+
+const PostgresSessionStore = connectPg(session);
+
+export interface IStorage {
+  // User methods
+  getUser(id: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  
+  // Perizia methods
+  getPerizie(filters?: {
+    societa?: string;
+    contratto?: string;
+    richiedente?: string;
+    dataFrom?: string;
+    dataTo?: string;
+    userId?: string;
+    userRole?: string;
+  }): Promise<Perizia[]>;
+  getPerizia(id: string): Promise<Perizia | undefined>;
+  createPerizia(perizia: InsertPerizia): Promise<Perizia>;
+  updatePeriziaStatus(id: string, status: string): Promise<Perizia | undefined>;
+  deletePerizia(id: string): Promise<void>;
+  
+  // Session store
+  sessionStore: session.Store;
+}
+
+export class DatabaseStorage implements IStorage {
+  sessionStore: session.Store;
+
+  constructor() {
+    this.sessionStore = new PostgresSessionStore({ 
+      pool, 
+      createTableIfMissing: true 
+    });
+  }
+
+  // User methods
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  // Perizia methods
+  async getPerizie(filters?: {
+    societa?: string;
+    contratto?: string;
+    richiedente?: string;
+    dataFrom?: string;
+    dataTo?: string;
+    userId?: string;
+    userRole?: string;
+  }): Promise<Perizia[]> {
+    let query = db.select().from(perizie);
+
+    const conditions = [];
+
+    // Apply filters
+    if (filters?.societa) {
+      conditions.push(like(perizie.societa, `%${filters.societa}%`));
+    }
+    if (filters?.contratto) {
+      conditions.push(like(perizie.contratto, `%${filters.contratto}%`));
+    }
+    if (filters?.richiedente) {
+      conditions.push(like(perizie.richiedente, `%${filters.richiedente}%`));
+    }
+    if (filters?.dataFrom) {
+      conditions.push(gte(perizie.dataRichiesta, new Date(filters.dataFrom)));
+    }
+    if (filters?.dataTo) {
+      conditions.push(lte(perizie.dataRichiesta, new Date(filters.dataTo)));
+    }
+
+    // Role-based filtering: clients only see their own perizie
+    if (filters?.userRole === "client" && filters?.userId) {
+      conditions.push(eq(perizie.createdBy, filters.userId));
+    }
+
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+
+    const result = await query.orderBy(desc(perizie.createdAt));
+    return result;
+  }
+
+  async getPerizia(id: string): Promise<Perizia | undefined> {
+    const [perizia] = await db.select().from(perizie).where(eq(perizie.id, id));
+    return perizia || undefined;
+  }
+
+  async createPerizia(insertPerizia: InsertPerizia): Promise<Perizia> {
+    const [perizia] = await db
+      .insert(perizie)
+      .values(insertPerizia)
+      .returning();
+    return perizia;
+  }
+
+  async updatePeriziaStatus(id: string, status: string): Promise<Perizia | undefined> {
+    const [perizia] = await db
+      .update(perizie)
+      .set({ 
+        status, 
+        updatedAt: new Date(),
+        ...(status === "completata" ? { dataConclusione: new Date() } : {})
+      })
+      .where(eq(perizie.id, id))
+      .returning();
+    return perizia || undefined;
+  }
+
+  async deletePerizia(id: string): Promise<void> {
+    await db.delete(perizie).where(eq(perizie.id, id));
+  }
+}
+
+export const storage = new DatabaseStorage();
