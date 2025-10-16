@@ -31,7 +31,7 @@ const periziaDetailSchema = z.object({
   modello: z.string().optional(),
   matricola: z.string().optional(),
   annoCostruzione: z.string().optional(),
-  statoNuovoUsato: z.enum(["N", "U"]).optional(),
+  statoNuovoUsato: z.enum(["N", "U"]).optional().or(z.literal("")).transform(val => val === "" ? undefined : val),
   
   // Classificazione
   tipologia: z.string().optional(),
@@ -44,14 +44,21 @@ const periziaDetailSchema = z.object({
   noteAdempimenti: z.string().optional(),
   noteAttenzionare: z.string().optional(),
   
+  // Note in evidenza
+  dichiarazioneRegolare: z.string().optional(),
+  beneAssemblatoCostruttoreNonConosciuto: z.string().optional(),
+  
+  // Stato conformità
+  statoConformita: z.enum(["conforme", "non_conforme_lieve", "non_conforme_grave"]).optional().or(z.literal("")).transform(val => val === "" ? undefined : val),
+  
   // Valutazioni
   valoreCongruo: z.string().optional(),
   prezzoCongruo: z.string().optional(),
   valoreCommerciante: z.string().optional(),
   valoreUtilizzatore: z.string().optional(),
   classificazione: z.string().optional(),
-  impattoAmbientale: z.enum(["SI", "NO"]).optional(),
-  ddcRegolare: z.enum(["SI", "NO", "NON PERTINENTE"]).optional(),
+  impattoAmbientale: z.enum(["SI", "NO"]).optional().or(z.literal("")).transform(val => val === "" ? undefined : val),
+  ddcRegolare: z.enum(["SI", "NO", "NON PERTINENTE"]).optional().or(z.literal("")).transform(val => val === "" ? undefined : val),
   
   // Tabelle depreciation (JSON)
   depreciazioneUtilizzatore: z.string().optional(), // JSON string: {"anno1": 14, "anno2": 9, ...}
@@ -104,6 +111,9 @@ export default function PeriziaDetailPage() {
       noteRicollocamento: perizia.noteRicollocamento || "",
       noteAdempimenti: perizia.noteAdempimenti || "",
       noteAttenzionare: perizia.noteAttenzionare || "",
+      dichiarazioneRegolare: perizia.dichiarazioneRegolare || "",
+      beneAssemblatoCostruttoreNonConosciuto: perizia.beneAssemblatoCostruttoreNonConosciuto || "",
+      statoConformita: perizia.statoConformita as "conforme" | "non_conforme_lieve" | "non_conforme_grave" | undefined,
       valoreCongruo: perizia.valoreCongruo || "",
       prezzoCongruo: perizia.prezzoCongruo?.toString() || "",
       valoreCommerciante: perizia.valoreCommerciante?.toString() || "",
@@ -184,10 +194,26 @@ export default function PeriziaDetailPage() {
         <h1 className="text-3xl font-bold text-foreground mb-2">
           Dettaglio Perizia - {perizia.contratto}
         </h1>
-        <div className="flex items-center gap-2">
-          <Badge>{perizia.tipo.toUpperCase()}</Badge>
-          <Badge>{perizia.categoria === "new_business" ? "New Business" : "Remarketing"}</Badge>
-          <Badge variant="outline">{perizia.societa}</Badge>
+        <div className="flex items-center gap-4 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Badge>{perizia.tipo.toUpperCase()}</Badge>
+            <Badge>{perizia.categoria === "new_business" ? "New Business" : "Remarketing"}</Badge>
+            <Badge variant="outline">{perizia.societa}</Badge>
+          </div>
+          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+            {perizia.dataAccettazione && (
+              <div className="flex items-center gap-1">
+                <span className="font-medium">Data Accettazione:</span>
+                <span>{new Date(perizia.dataAccettazione).toLocaleDateString("it-IT")}</span>
+              </div>
+            )}
+            {perizia.dataConclusione && (
+              <div className="flex items-center gap-1">
+                <span className="font-medium">Data Conclusione:</span>
+                <span>{new Date(perizia.dataConclusione).toLocaleDateString("it-IT")}</span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -427,17 +453,55 @@ export default function PeriziaDetailPage() {
                 )}
               />
 
+            </CardContent>
+          </Card>
+
+          {/* Note in Evidenza */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Note in Evidenza</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
-                name="noteAttenzionare"
+                name="prezzoCongruo"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Note da Attenzionare</FormLabel>
+                    <FormLabel>Prezzo Congruo (€)</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" placeholder="125000.00" {...field} data-testid="input-prezzo-congruo" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="dichiarazioneRegolare"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Dichiarazione Regolare</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Inserisci se la dichiarazione è regolare" {...field} data-testid="input-dichiarazione-regolare" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="beneAssemblatoCostruttoreNonConosciuto"
+                render={({ field }) => (
+                  <FormItem className="col-span-2">
+                    <FormLabel>Bene Assemblato da Costruttore Non Conosciuto</FormLabel>
                     <FormControl>
                       <Textarea 
-                        placeholder="Niente di specifico da rilevare"
+                        placeholder="Dettagli sul bene assemblato da costruttore non conosciuto"
                         rows={2}
                         {...field} 
+                        data-testid="input-bene-assemblato"
                       />
                     </FormControl>
                     <FormMessage />
@@ -470,20 +534,6 @@ export default function PeriziaDetailPage() {
                         <SelectItem value="non_congruo">Non Congruo</SelectItem>
                       </SelectContent>
                     </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="prezzoCongruo"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Prezzo Congruo (€)</FormLabel>
-                    <FormControl>
-                      <Input type="number" step="0.01" placeholder="125000.00" {...field} />
-                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -855,6 +905,71 @@ export default function PeriziaDetailPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* Note da Attenzionare - In chiusura */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Note da Attenzionare</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <FormField
+                control={form.control}
+                name="statoConformita"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Stato Conformità</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-stato-conformita">
+                          <SelectValue placeholder="Seleziona stato conformità" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="conforme">
+                          <div className="flex items-center gap-2">
+                            <span>✅</span>
+                            <span>Conforme</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="non_conforme_lieve">
+                          <div className="flex items-center gap-2">
+                            <span className="text-yellow-500">⚠</span>
+                            <span>Non Conforme Lieve</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="non_conforme_grave">
+                          <div className="flex items-center gap-2">
+                            <span className="text-red-500">✖</span>
+                            <span>Non Conforme Grave</span>
+                          </div>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="noteAttenzionare"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Note</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Niente di specifico da rilevare"
+                        rows={4}
+                        {...field}
+                        data-testid="input-note-attenzionare"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
 
           <div className="flex justify-end gap-4">
             <Button

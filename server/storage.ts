@@ -151,6 +151,7 @@ export class DatabaseStorage implements IStorage {
       .set({ 
         status, 
         updatedAt: new Date(),
+        ...(status === "in_lavorazione" ? { dataAccettazione: new Date() } : {}),
         ...(status === "completata" ? { dataConclusione: new Date() } : {})
       })
       .where(eq(perizie.id, id))

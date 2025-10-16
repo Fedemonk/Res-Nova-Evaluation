@@ -30,7 +30,8 @@ export const perizie = pgTable("perizie", {
   richiedente: text("richiedente").notNull(),
   emailNotifica: text("email_notifica"), // Optional email for completion notifications
   dataRichiesta: timestamp("data_richiesta").notNull().defaultNow(),
-  dataConclusione: timestamp("data_conclusione"),
+  dataAccettazione: timestamp("data_accettazione"), // Set when status changes to 'in_lavorazione'
+  dataConclusione: timestamp("data_conclusione"), // Set when status changes to 'completata'
   
   // Asset details
   conduttore: text("conduttore"),
@@ -62,6 +63,13 @@ export const perizie = pgTable("perizie", {
   noteRicollocamento: text("note_ricollocamento"),
   noteAdempimenti: text("note_adempimenti"),
   noteAttenzionare: text("note_attenzionare"),
+  
+  // Note in evidenza
+  dichiarazioneRegolare: text("dichiarazione_regolare"),
+  beneAssemblatoCostruttoreNonConosciuto: text("bene_assemblato_costruttore_non_conosciuto"),
+  
+  // Stato conformità (per note da attenzionare)
+  statoConformita: text("stato_conformita"), // 'conforme', 'non_conforme_lieve', 'non_conforme_grave'
   
   // Valuation fields
   valoreCongruo: text("valore_congruo"), // 'congruo', 'non_congruo'
@@ -103,6 +111,10 @@ export const insertPeriziaSchema = createInsertSchema(perizie).omit({
     (val) => (val === "" || val === undefined) ? undefined : val,
     z.coerce.date().optional()
   ),
+  dataAccettazione: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined) ? null : val,
+    z.union([z.coerce.date(), z.null()]).optional()
+  ),
   dataConclusione: z.preprocess(
     (val) => (val === "" || val === null || val === undefined) ? null : val,
     z.union([z.coerce.date(), z.null()]).optional()
@@ -119,6 +131,7 @@ export const insertPeriziaSchema = createInsertSchema(perizie).omit({
   // Enum fields for new dropdown values
   impattoAmbientale: z.enum(["SI", "NO"]).optional().nullable(),
   ddcRegolare: z.enum(["SI", "NO", "NON PERTINENTE"]).optional().nullable(),
+  statoConformita: z.enum(["conforme", "non_conforme_lieve", "non_conforme_grave"]).optional().nullable(),
   
   // Decimal fields - keep as string to preserve precision (Drizzle decimal type)
   importo: z.string().optional().nullable(),

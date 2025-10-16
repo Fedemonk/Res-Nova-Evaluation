@@ -243,13 +243,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         noteRicollocamento: z.string().optional(),
         noteAdempimenti: z.string().optional(),
         noteAttenzionare: z.string().optional(),
+        // Note in evidenza
+        dichiarazioneRegolare: z.string().optional(),
+        beneAssemblatoCostruttoreNonConosciuto: z.string().optional(),
         valoreCongruo: z.string().optional(),
         // Decimal fields - keep as string to preserve precision
         prezzoCongruo: z.string().optional(),
         valoreCommerciante: z.string().optional(),
         valoreUtilizzatore: z.string().optional(),
         // Integer fields
-        scoreOperazione: z.coerce.number().int().optional(),
+        classificazione: z.coerce.number().int().optional(),
+        // Enum fields
+        impattoAmbientale: z.enum(["SI", "NO"]).optional(),
+        ddcRegolare: z.enum(["SI", "NO", "NON PERTINENTE"]).optional(),
+        statoConformita: z.enum(["conforme", "non_conforme_lieve", "non_conforme_grave"]).optional(),
         depreciazioneUtilizzatore: z.any().optional(), // JSON
         depreciazioneCommerciante: z.any().optional(), // JSON
         // Date fields - preprocess empty strings to null, then validate
