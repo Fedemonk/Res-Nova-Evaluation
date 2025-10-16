@@ -62,7 +62,13 @@ RESNOVA è una piattaforma professionale B2B per la gestione e il processing di 
 - `GET /api/perizie` - Lista perizie con filtri (role-aware, case-insensitive search)
 - `POST /api/perizie` - Crea perizia (perito e leasing, validazione completa)
 - `PATCH /api/perizie/:id/status` - Aggiorna status (solo perito, enum validation)
+- `PATCH /api/perizie/:id` - Aggiorna dettagli perizia (solo perito, solo in_lavorazione)
 - `DELETE /api/perizie/:id` - Elimina perizia (solo perito)
+- `GET /api/perizie/:id/pdf` - Download PDF perizia (auth required, solo completate)
+
+### Chat/Messaggi
+- `GET /api/perizie/:id/messages` - Recupera messaggi perizia (perito O creatore, solo in_lavorazione)
+- `POST /api/perizie/:id/messages` - Invia messaggio (perito O creatore, solo in_lavorazione, trigger email)
 
 ## Sicurezza
 
@@ -219,6 +225,42 @@ npm run db:studio  # Drizzle Studio UI per DB
     - UI dettaglio perizia: 2x2 grid per sezione Sintesi (include DDC Regolare)
     - E2E test: creazione, modifica, download PDF verificati
 
+### Chat Feature Integration (Ottobre 2025)
+
+17. **Sistema Messaggistica Realtime**:
+    - **Database**: Tabella `messages` (id, periziaId, senderId, message, createdAt)
+    - **API Endpoints**:
+      - `GET /api/perizie/:id/messages` - Recupera messaggi (auth + ownership check)
+      - `POST /api/perizie/:id/messages` - Invia messaggio (auth + status validation)
+    - **Sicurezza**: Solo perito O creatore perizia possono accedere alla chat
+    - **Status Guard**: Chat disponibile solo per perizie in `in_lavorazione`
+
+18. **ChatDialog Component**:
+    - UI completa con ScrollArea, auto-scroll a ultimo messaggio
+    - Messaggi allineati: sender a destra (primary bg), ricevuti a sinistra (muted bg)
+    - Timestamp italiano (dd MMM HH:mm)
+    - Input con supporto Enter key per invio rapido
+    - Props: periziaId, open, onOpenChange, currentUser
+
+19. **Dropdown Menu Access**:
+    - Visibile per entrambi i ruoli quando perizia è in_lavorazione O completata
+    - Perito: "Visualizza Dettagli", "Finestra di dialogo", "Scarica PDF"
+    - Leasing: "Finestra di dialogo", "Scarica PDF"
+    - Menu item data-testid="menu-chat" per testing
+
+20. **Email Notifications Chat**:
+    - **Trigger**: Automatico quando messaggio inviato
+    - **Logic**: 
+      - Perito invia → notifica Leasing (emailNotifica se presente)
+      - Leasing invia → notifica Perito (PERITO_EMAIL env var)
+    - **Template**: Include sender name, contratto, preview messaggio (max 200 chars)
+    - **Error Handling**: Graceful, non blocca invio messaggio
+
+21. **E2E Testing Chat**:
+    - Workflow completo: Leasing crea → Perito accetta → Chat bidirezionale
+    - Verificato: autorizzazione, status guard, UI alignment, email trigger
+    - Test data IDs: dialog-chat, input-message, button-send-message, message-{id}
+
 ## Note per Future Sessioni
 
 - **Type Safety Pattern**: Usare `z.preprocess` per date fields, `z.string()` per decimal, `z.coerce.number().int()` per integer, `z.enum()` per dropdown
@@ -228,6 +270,8 @@ npm run db:studio  # Drizzle Studio UI per DB
 - **Email Sistema**:
   - Completamento perizia: inviata a emailNotifica (se presente)
   - Nuova richiesta: inviata a PERITO_EMAIL (env var richiesta)
+  - Chat messaggio: Perito→Leasing (emailNotifica), Leasing→Perito (PERITO_EMAIL)
 - **Nuovi Campi**: classificazione (1-10), impattoAmbientale (SI/NO), ddcRegolare (SI/NO/NON PERTINENTE)
+- **Chat Feature**: Messaggistica realtime per perizie in_lavorazione, auth + ownership check su API, email notifiche cross-party
 - Demo users: admin/admin (perito), client/client (leasing)
 - **TODO Futuri**: Export Excel con dettagli completi, admin UI per email failures, multi-perito email routing
