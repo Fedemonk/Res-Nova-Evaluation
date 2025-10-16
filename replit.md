@@ -192,12 +192,42 @@ npm run db:studio  # Drizzle Studio UI per DB
     - Verificato per entrambi i ruoli (perito e leasing)
     - Network requests 200 OK per PDF endpoint
 
+### Schema & Labels Update (Ottobre 2025)
+
+13. **Rinomina Campi e Sezioni**:
+    - **scoreOperazione → classificazione**: Campo rinominato (integer 1-10)
+    - **"Descrizione Sintetica" → "Descrizione"**: Label semplificato
+    - **"Classificazione" → "Sintesi"**: Sezione rinominata per chiarezza
+    - Database migration: ALTER TABLE con rename column
+
+14. **Nuovi Campi Valutazione**:
+    - **impattoAmbientale**: Dropdown SI/NO (text enum)
+    - **ddcRegolare**: Dropdown SI/NO/NON PERTINENTE (text enum, aggiunto in sezione Sintesi)
+    - Schema: `shared/schema.ts` con z.enum validation
+    - UI: Select components con validazione form
+
+15. **Email Notifica Perito (Nuove Richieste)**:
+    - **Trigger**: Automatico quando perizia creata (POST /api/perizie)
+    - **Destinatario**: PERITO_EMAIL environment variable
+    - **Contenuto**: Contratto, società, richiedente, note (opzionale)
+    - **Funzione**: `sendNuovaRichiestaEmail()` in server/resend-client.ts
+    - **Error Handling**: Graceful logging, non blocca creazione perizia
+
+16. **PDF & UI Alignment**:
+    - PDF labels aggiornati: "DESCRIZIONE", "SINTESI", "Classificazione"
+    - PDF include: DDC Regolare, Impatto Ambientale
+    - UI dettaglio perizia: 2x2 grid per sezione Sintesi (include DDC Regolare)
+    - E2E test: creazione, modifica, download PDF verificati
+
 ## Note per Future Sessioni
 
-- **Type Safety Pattern**: Usare `z.preprocess` per date fields, `z.string()` per decimal, `z.coerce.number().int()` per integer
+- **Type Safety Pattern**: Usare `z.preprocess` per date fields, `z.string()` per decimal, `z.coerce.number().int()` per integer, `z.enum()` per dropdown
 - **Workflow**: 3 stati (in_attesa, in_lavorazione, completata) - status allineato a requisiti PDF
 - **Edit Perizie**: Solo periti possono editare dettagli, solo perizie in_lavorazione
 - **PDF Download**: Solo perizie completate, auth required, endpoint `/api/perizie/:id/pdf`
-- **Email**: Resend integration, invio automatico su completamento (se emailNotifica presente)
+- **Email Sistema**:
+  - Completamento perizia: inviata a emailNotifica (se presente)
+  - Nuova richiesta: inviata a PERITO_EMAIL (env var richiesta)
+- **Nuovi Campi**: classificazione (1-10), impattoAmbientale (SI/NO), ddcRegolare (SI/NO/NON PERTINENTE)
 - Demo users: admin/admin (perito), client/client (leasing)
-- **TODO Futuri**: Export Excel con dettagli completi, caching Resend credentials, admin UI per email failures
+- **TODO Futuri**: Export Excel con dettagli completi, admin UI per email failures, multi-perito email routing
