@@ -68,7 +68,9 @@ export const perizie = pgTable("perizie", {
   prezzoCongruo: decimal("prezzo_congruo", { precision: 12, scale: 2 }),
   valoreCommerciante: decimal("valore_commerciante", { precision: 12, scale: 2 }),
   valoreUtilizzatore: decimal("valore_utilizzatore", { precision: 12, scale: 2 }),
-  scoreOperazione: integer("score_operazione"),
+  classificazione: integer("classificazione"), // Renamed from scoreOperazione
+  impattoAmbientale: text("impatto_ambientale"), // 'SI' or 'NO'
+  ddcRegolare: text("ddc_regolare"), // 'SI', 'NO', or 'NON PERTINENTE'
   
   // Depreciation tables (stored as JSON)
   depreciazioneUtilizzatore: jsonb("depreciazione_utilizzatore"), // {anno1: 14, anno2: 9, ...}
@@ -111,8 +113,12 @@ export const insertPeriziaSchema = createInsertSchema(perizie).omit({
   ),
   
   // Integer fields - safe to coerce to number
-  scoreOperazione: z.coerce.number().int().optional().nullable(),
+  classificazione: z.coerce.number().int().optional().nullable(), // Renamed from scoreOperazione
   annoCostruzione: z.coerce.number().int().optional().nullable(),
+  
+  // Enum fields for new dropdown values
+  impattoAmbientale: z.enum(["SI", "NO"]).optional().nullable(),
+  ddcRegolare: z.enum(["SI", "NO", "NON PERTINENTE"]).optional().nullable(),
   
   // Decimal fields - keep as string to preserve precision (Drizzle decimal type)
   importo: z.string().optional().nullable(),

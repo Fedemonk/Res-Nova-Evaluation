@@ -67,3 +67,41 @@ export async function sendPeriziaCompletataEmail(
     return { success: false, error };
   }
 }
+
+export async function sendNuovaRichiestaEmail(
+  peritoEmail: string,
+  contratto: string,
+  societa: string,
+  richiedente: string,
+  note?: string
+) {
+  try {
+    const { client, fromEmail } = await getUncachableResendClient();
+    
+    await client.emails.send({
+      from: fromEmail,
+      to: peritoEmail,
+      subject: `Nuova richiesta perizia - Contratto ${contratto}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #1a2b4a;">Nuova Richiesta Perizia</h2>
+          <p>È stata caricata una nuova richiesta di perizia:</p>
+          <ul style="line-height: 1.8;">
+            <li><strong>Contratto:</strong> ${contratto}</li>
+            <li><strong>Società:</strong> ${societa}</li>
+            <li><strong>Richiedente:</strong> ${richiedente}</li>
+          </ul>
+          ${note ? `<p><strong>Note:</strong><br/>${note}</p>` : ''}
+          <p>Accedi alla piattaforma RESNOVA per gestire la richiesta.</p>
+          <br/>
+          <p style="color: #666; font-size: 14px;">Questo è un messaggio automatico, si prega di non rispondere.</p>
+        </div>
+      `,
+    });
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Errore invio email notifica perito:', error);
+    return { success: false, error };
+  }
+}

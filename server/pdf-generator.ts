@@ -28,9 +28,9 @@ export function generatePeriziaPDF(perizia: Perizia): typeof PDFDocument {
   }
   doc.moveDown(1.5);
 
-  // Descrizione Sintetica
+  // Descrizione
   if (perizia.descrizione || perizia.marca || perizia.modello) {
-    doc.fontSize(16).fillColor('#1a2b4a').text('DESCRIZIONE SINTETICA', { underline: true });
+    doc.fontSize(16).fillColor('#1a2b4a').text('DESCRIZIONE', { underline: true });
     doc.moveDown(0.5);
     doc.fontSize(10).fillColor('#000');
     if (perizia.descrizione) addKeyValue(doc, 'Descrizione:', perizia.descrizione);
@@ -42,14 +42,15 @@ export function generatePeriziaPDF(perizia: Perizia): typeof PDFDocument {
     doc.moveDown(1.5);
   }
 
-  // Classificazione
-  if (perizia.tipologia || perizia.difficoltaAsporto || perizia.ricezione_mercato) {
-    doc.fontSize(16).fillColor('#1a2b4a').text('CLASSIFICAZIONE', { underline: true });
+  // Sintesi
+  if (perizia.tipologia || perizia.difficoltaAsporto || perizia.ricezione_mercato || perizia.ddcRegolare) {
+    doc.fontSize(16).fillColor('#1a2b4a').text('SINTESI', { underline: true });
     doc.moveDown(0.5);
     doc.fontSize(10).fillColor('#000');
     if (perizia.tipologia) addKeyValue(doc, 'Tipologia:', perizia.tipologia);
     if (perizia.difficoltaAsporto) addKeyValue(doc, 'Difficoltà Asporto:', perizia.difficoltaAsporto);
     if (perizia.ricezione_mercato) addKeyValue(doc, 'Ricezione Mercato:', perizia.ricezione_mercato);
+    if (perizia.ddcRegolare) addKeyValue(doc, 'DDC Regolare:', perizia.ddcRegolare);
     doc.moveDown(1.5);
   }
 
@@ -82,7 +83,7 @@ export function generatePeriziaPDF(perizia: Perizia): typeof PDFDocument {
   }
 
   // Valutazioni
-  if (perizia.valoreCongruo || perizia.prezzoCongruo || perizia.valoreCommerciante || perizia.valoreUtilizzatore || perizia.scoreOperazione) {
+  if (perizia.valoreCongruo || perizia.prezzoCongruo || perizia.valoreCommerciante || perizia.valoreUtilizzatore || perizia.classificazione || perizia.impattoAmbientale) {
     doc.fontSize(16).fillColor('#1a2b4a').text('VALUTAZIONI', { underline: true });
     doc.moveDown(0.5);
     doc.fontSize(10).fillColor('#000');
@@ -90,7 +91,8 @@ export function generatePeriziaPDF(perizia: Perizia): typeof PDFDocument {
     if (perizia.prezzoCongruo) addKeyValue(doc, 'Prezzo Congruo:', `€ ${perizia.prezzoCongruo}`);
     if (perizia.valoreCommerciante) addKeyValue(doc, 'Valore Commerciante:', `€ ${perizia.valoreCommerciante}`);
     if (perizia.valoreUtilizzatore) addKeyValue(doc, 'Valore Utilizzatore:', `€ ${perizia.valoreUtilizzatore}`);
-    if (perizia.scoreOperazione) addKeyValue(doc, 'Score Operazione:', `${perizia.scoreOperazione}/10`);
+    if (perizia.classificazione) addKeyValue(doc, 'Classificazione:', `${perizia.classificazione}/10`);
+    if (perizia.impattoAmbientale) addKeyValue(doc, 'Impatto Ambientale:', perizia.impattoAmbientale);
     doc.moveDown(1.5);
   }
 

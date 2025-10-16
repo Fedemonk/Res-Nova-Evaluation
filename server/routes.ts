@@ -5,7 +5,7 @@ import { setupAuth } from "./auth";
 import { insertPeriziaSchema } from "@shared/schema";
 import { z } from "zod";
 import { generatePeriziaPDF } from "./pdf-generator";
-import { sendPeriziaCompletataEmail } from "./resend-client";
+import { sendPeriziaCompletataEmail, sendNuovaRichiestaEmail } from "./resend-client";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes (/api/register, /api/login, /api/logout, /api/user)
@@ -137,6 +137,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const perizia = await storage.createPerizia(data);
+      
+      // Send email notification to perito when new perizia is created
+      const peritoEmail = process.env.PERITO_EMAIL;
+      if (peritoEmail) {
+        try {
+          await sendNuovaRichiestaEmail(
+            peritoEmail,
+            perizia.contratto,
+            perizia.societa,
+            perizia.richiedente,
+            perizia.note || undefined
+          );
+          console.log(`Email notifica perito inviata a ${peritoEmail} per perizia ${perizia.contratto}`);
+        } catch (emailError) {
+          console.error("Errore invio email notifica perito:", emailError);
+          // Non bloccare la creazione se l'email fallisce
+        }
+      }
+      
       res.status(201).json(perizia);
     } catch (error) {
       console.error("Error creating perizia:", error);

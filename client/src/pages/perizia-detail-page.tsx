@@ -25,7 +25,7 @@ import { Badge } from "@/components/ui/badge";
 
 // Schema per modifica perizia in lavorazione
 const periziaDetailSchema = z.object({
-  // Descrizione sintetica
+  // Descrizione
   descrizione: z.string().optional(),
   marca: z.string().optional(),
   modello: z.string().optional(),
@@ -49,7 +49,9 @@ const periziaDetailSchema = z.object({
   prezzoCongruo: z.string().optional(),
   valoreCommerciante: z.string().optional(),
   valoreUtilizzatore: z.string().optional(),
-  scoreOperazione: z.string().optional(),
+  classificazione: z.string().optional(),
+  impattoAmbientale: z.enum(["SI", "NO"]).optional(),
+  ddcRegolare: z.enum(["SI", "NO", "NON PERTINENTE"]).optional(),
   
   // Tabelle depreciation (JSON)
   depreciazioneUtilizzatore: z.string().optional(), // JSON string: {"anno1": 14, "anno2": 9, ...}
@@ -106,7 +108,9 @@ export default function PeriziaDetailPage() {
       prezzoCongruo: perizia.prezzoCongruo?.toString() || "",
       valoreCommerciante: perizia.valoreCommerciante?.toString() || "",
       valoreUtilizzatore: perizia.valoreUtilizzatore?.toString() || "",
-      scoreOperazione: perizia.scoreOperazione?.toString() || "",
+      classificazione: perizia.classificazione?.toString() || "",
+      impattoAmbientale: perizia.impattoAmbientale as "SI" | "NO" | undefined,
+      ddcRegolare: perizia.ddcRegolare as "SI" | "NO" | "NON PERTINENTE" | undefined,
       depreciazioneUtilizzatore: perizia.depreciazioneUtilizzatore ? JSON.stringify(perizia.depreciazioneUtilizzatore) : "",
       depreciazioneCommerciante: perizia.depreciazioneCommerciante ? JSON.stringify(perizia.depreciazioneCommerciante) : "",
       dataSopralluogo: perizia.dataSopralluogo ? new Date(perizia.dataSopralluogo).toISOString().split('T')[0] : "",
@@ -190,10 +194,10 @@ export default function PeriziaDetailPage() {
       <Form {...form}>
         <form onSubmit={form.handleSubmit((data) => updatePeriziaMutation.mutate(data))} className="space-y-6">
           
-          {/* Descrizione Sintetica */}
+          {/* Descrizione */}
           <Card>
             <CardHeader>
-              <CardTitle>Descrizione Sintetica</CardTitle>
+              <CardTitle>Descrizione</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-4">
               <FormField
@@ -290,12 +294,12 @@ export default function PeriziaDetailPage() {
             </CardContent>
           </Card>
 
-          {/* Classificazione */}
+          {/* Sintesi */}
           <Card>
             <CardHeader>
-              <CardTitle>Classificazione</CardTitle>
+              <CardTitle>Sintesi</CardTitle>
             </CardHeader>
-            <CardContent className="grid grid-cols-3 gap-4">
+            <CardContent className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="tipologia"
@@ -333,6 +337,29 @@ export default function PeriziaDetailPage() {
                     <FormControl>
                       <Input placeholder="Ricettivo" {...field} />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="ddcRegolare"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>DDC Regolare</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-ddc-regolare">
+                          <SelectValue placeholder="Seleziona" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="SI">SI</SelectItem>
+                        <SelectItem value="NO">NO</SelectItem>
+                        <SelectItem value="NON PERTINENTE">NON PERTINENTE</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -492,13 +519,35 @@ export default function PeriziaDetailPage() {
 
               <FormField
                 control={form.control}
-                name="scoreOperazione"
+                name="classificazione"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Score Operazione (1-10)</FormLabel>
+                    <FormLabel>Classificazione (1-10)</FormLabel>
                     <FormControl>
-                      <Input type="number" min="1" max="10" placeholder="9" {...field} />
+                      <Input type="number" min="1" max="10" placeholder="9" {...field} data-testid="input-classificazione" />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="impattoAmbientale"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Impatto Ambientale</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-impatto-ambientale">
+                          <SelectValue placeholder="Seleziona" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="SI">SI</SelectItem>
+                        <SelectItem value="NO">NO</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
