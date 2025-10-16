@@ -1,4 +1,5 @@
-import { Perizia } from "@shared/schema";
+import { useState } from "react";
+import { Perizia, User as UserType } from "@shared/schema";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,8 @@ import {
   ArrowRight,
   FileText,
   Edit,
-  MoreVertical 
+  MoreVertical,
+  MessageSquare
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -24,14 +26,17 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
+import { ChatDialog } from "./chat-dialog";
 
 type PeriziaTileProps = {
   perizia: Perizia;
   isPerito: boolean;
+  currentUser: UserType;
 };
 
-export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
+export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps) {
   const { toast } = useToast();
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
   const updateStatusMutation = useMutation({
     mutationFn: async (newStatus: string) => {
@@ -135,7 +140,7 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
           </div>
         </div>
 
-        {isPerito && (
+        {(isPerito || perizia.status === "in_lavorazione" || perizia.status === "completata") && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8" data-testid="button-menu">
@@ -143,10 +148,18 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem data-testid="menu-view">
-                <FileText className="h-4 w-4 mr-2" />
-                Visualizza Dettagli
-              </DropdownMenuItem>
+              {isPerito && (
+                <DropdownMenuItem data-testid="menu-view">
+                  <FileText className="h-4 w-4 mr-2" />
+                  Visualizza Dettagli
+                </DropdownMenuItem>
+              )}
+              {perizia.status === "in_lavorazione" && (
+                <DropdownMenuItem onClick={() => setIsChatOpen(true)} data-testid="menu-chat">
+                  <MessageSquare className="h-4 w-4 mr-2" />
+                  Finestra di dialogo
+                </DropdownMenuItem>
+              )}
               {perizia.status === "completata" && (
                 <DropdownMenuItem asChild data-testid="menu-download">
                   <button onClick={handleDownloadPDF} className="w-full flex items-center">
@@ -228,6 +241,13 @@ export function PeriziaTile({ perizia, isPerito }: PeriziaTileProps) {
           Scarica PDF
         </Button>
       )}
+
+      <ChatDialog
+        periziaId={perizia.id}
+        open={isChatOpen}
+        onOpenChange={setIsChatOpen}
+        currentUser={currentUser}
+      />
     </Card>
   );
 }

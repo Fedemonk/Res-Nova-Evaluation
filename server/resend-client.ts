@@ -105,3 +105,37 @@ export async function sendNuovaRichiestaEmail(
     return { success: false, error };
   }
 }
+
+export async function sendChatNotificationEmail(
+  recipientEmail: string,
+  senderName: string,
+  contratto: string,
+  messagePreview: string
+) {
+  try {
+    const { client, fromEmail } = await getUncachableResendClient();
+    
+    await client.emails.send({
+      from: fromEmail,
+      to: recipientEmail,
+      subject: `Nuovo messaggio - Perizia ${contratto}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #1a2b4a;">Nuovo Messaggio</h2>
+          <p><strong>${senderName}</strong> ha inviato un nuovo messaggio riguardo alla perizia <strong>${contratto}</strong>:</p>
+          <div style="background-color: #f5f5f5; padding: 15px; border-radius: 8px; margin: 20px 0;">
+            <p style="margin: 0; color: #333;">${messagePreview.substring(0, 200)}${messagePreview.length > 200 ? '...' : ''}</p>
+          </div>
+          <p>Accedi alla piattaforma RESNOVA per rispondere al messaggio.</p>
+          <br/>
+          <p style="color: #666; font-size: 14px;">Questo è un messaggio automatico, si prega di non rispondere.</p>
+        </div>
+      `,
+    });
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Errore invio email notifica chat:', error);
+    return { success: false, error };
+  }
+}

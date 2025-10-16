@@ -4,7 +4,10 @@ import {
   users, 
   type Perizia, 
   type InsertPerizia,
-  perizie 
+  perizie,
+  type Message,
+  type InsertMessage,
+  messages
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, or, ilike, desc } from "drizzle-orm";
@@ -35,6 +38,10 @@ export interface IStorage {
   updatePerizia(id: string, data: Partial<InsertPerizia>): Promise<Perizia | undefined>;
   updatePeriziaStatus(id: string, status: string): Promise<Perizia | undefined>;
   deletePerizia(id: string): Promise<void>;
+  
+  // Message methods
+  getMessages(periziaId: string): Promise<Message[]>;
+  createMessage(message: InsertMessage): Promise<Message>;
   
   // Session store
   sessionStore: session.Store;
@@ -153,6 +160,23 @@ export class DatabaseStorage implements IStorage {
 
   async deletePerizia(id: string): Promise<void> {
     await db.delete(perizie).where(eq(perizie.id, id));
+  }
+
+  async getMessages(periziaId: string): Promise<Message[]> {
+    const result = await db
+      .select()
+      .from(messages)
+      .where(eq(messages.periziaId, periziaId))
+      .orderBy(messages.createdAt);
+    return result;
+  }
+
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const [newMessage] = await db
+      .insert(messages)
+      .values(message)
+      .returning();
+    return newMessage;
   }
 }
 

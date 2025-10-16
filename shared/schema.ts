@@ -129,3 +129,20 @@ export const insertPeriziaSchema = createInsertSchema(perizie).omit({
 
 export type InsertPerizia = z.infer<typeof insertPeriziaSchema>;
 export type Perizia = typeof perizie.$inferSelect;
+
+// Messages table for chat functionality
+export const messages = pgTable("messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  periziaId: varchar("perizia_id").notNull().references(() => perizie.id, { onDelete: "cascade" }),
+  senderId: varchar("sender_id").notNull().references(() => users.id),
+  message: text("message").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type Message = typeof messages.$inferSelect;

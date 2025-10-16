@@ -121,6 +121,7 @@ export default function HomePage() {
           perizie={perizie} 
           isLoading={isLoading} 
           isPerito={isPerito}
+          currentUser={user!}
         />
       </main>
 

@@ -2,10 +2,10 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
-import { insertPeriziaSchema } from "@shared/schema";
+import { insertPeriziaSchema, insertMessageSchema, type Message } from "@shared/schema";
 import { z } from "zod";
 import { generatePeriziaPDF } from "./pdf-generator";
-import { sendPeriziaCompletataEmail, sendNuovaRichiestaEmail } from "./resend-client";
+import { sendPeriziaCompletataEmail, sendNuovaRichiestaEmail, sendChatNotificationEmail } from "./resend-client";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes (/api/register, /api/login, /api/logout, /api/user)
@@ -345,6 +345,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting perizia:", error);
       res.status(500).json({ error: "Errore nell'eliminazione della perizia" });
+    }
+  });
+
+  // GET /api/perizie/:id/messages - Get all messages for a perizia
+  app.get("/api/perizie/:id/messages", requireAuth, async (req, res) => {
+    try {
+      // Verify user is authorized to access this perizia's messages
+      const perizia = await storage.getPerizia(req.params.id);
+      if (!perizia) {
+        return res.status(404).json({ error: "Perizia non trovata" });
+      }
+
+      const isPerito = req.user!.role === "perito";
+      const isCreator = perizia.createdBy === req.user!.id;
+
+      if (!isPerito && !isCreator) {
+        return res.status(403).json({ error: "Non autorizzato ad accedere a questa chat" });
+      }
+
+      const messages = await storage.getMessages(req.params.id);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ error: "Errore nel recupero dei messaggi" });
+    }
+  });
+
+  // POST /api/perizie/:id/messages - Create a new message
+  app.post("/api/perizie/:id/messages", requireAuth, async (req, res) => {
+    try {
+      // Verify user is authorized and perizia is in correct status
+      const perizia = await storage.getPerizia(req.params.id);
+      if (!perizia) {
+        return res.status(404).json({ error: "Perizia non trovata" });
+      }
+
+      const isPerito = req.user!.role === "perito";
+      const isCreator = perizia.createdBy === req.user!.id;
+
+      if (!isPerito && !isCreator) {
+        return res.status(403).json({ error: "Non autorizzato ad inviare messaggi per questa perizia" });
+      }
+
+      // Only allow chat when perizia is in lavorazione
+      if (perizia.status !== "in_lavorazione") {
+        return res.status(400).json({ error: "La chat è disponibile solo per perizie in lavorazione" });
+      }
+
+      const validation = insertMessageSchema.safeParse({
+        ...req.body,
+        periziaId: req.params.id,
+        senderId: req.user!.id,
+      });
+
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Dati non validi", 
+          details: validation.error.errors 
+        });
+      }
+
+      const message = await storage.createMessage(validation.data);
+
+      // Send email notification to the other party
+      try {
+        const senderUser = req.user!;
+        let recipientEmail: string | null = null;
+        
+        if (isPerito) {
+          // Perito sent message, notify leasing (creator) if they have emailNotifica
+          recipientEmail = perizia.emailNotifica || null;
+        } else {
+          // Leasing sent message, notify perito
+          recipientEmail = process.env.PERITO_EMAIL || null;
+        }
+
+        if (recipientEmail) {
+          await sendChatNotificationEmail(
+            recipientEmail,
+            senderUser.fullName,
+            perizia.contratto,
+            validation.data.message
+          );
+        }
+      } catch (emailError) {
+        // Don't fail the request if email fails
+        console.error("Failed to send chat notification email:", emailError);
+      }
+
+      res.status(201).json(message);
+    } catch (error) {
+      console.error("Error creating message:", error);
+      res.status(500).json({ error: "Errore nella creazione del messaggio" });
     }
   });
 

@@ -1,4 +1,4 @@
-import { Perizia } from "@shared/schema";
+import { Perizia, User } from "@shared/schema";
 import { PeriziaTile } from "./perizia-tile";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,9 +8,10 @@ type KanbanBoardProps = {
   perizie: Perizia[];
   isLoading: boolean;
   isPerito: boolean;
+  currentUser: User;
 };
 
-export function KanbanBoard({ perizie, isLoading, isPerito }: KanbanBoardProps) {
+export function KanbanBoard({ perizie, isLoading, isPerito, currentUser }: KanbanBoardProps) {
   // Filter perizie by status
   const inAttesa = perizie.filter((p) => p.status === "in_attesa");
   const inLavorazione = perizie.filter((p) => p.status === "in_lavorazione");
@@ -87,6 +88,7 @@ export function KanbanBoard({ perizie, isLoading, isPerito }: KanbanBoardProps) 
                       key={perizia.id}
                       perizia={perizia}
                       isPerito={isPerito}
+                      currentUser={currentUser}
                     />
                   ))
                 )}
