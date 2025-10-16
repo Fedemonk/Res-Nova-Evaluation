@@ -12,23 +12,20 @@ import logoPath from "@assets/RESNOVA - Blu Navy-Photoroom_1760536196759.png";
 type UserType = 'perito' | 'leasing' | null;
 
 export default function AuthPage() {
-  const { user, loginMutation, registerMutation } = useAuth();
-  const [isLogin, setIsLogin] = useState(true);
+  const { user, loginMutation } = useAuth();
   const [userType, setUserType] = useState<UserType>(null);
   const [formData, setFormData] = useState({
     username: "",
     password: "",
-    fullName: "",
   });
 
   // Pre-fill demo credentials when user type is selected
   const handleUserTypeSelect = (type: UserType) => {
     setUserType(type);
-    if (isLogin && type) {
+    if (type) {
       setFormData({
         username: type === 'perito' ? 'admin' : 'client',
         password: type === 'perito' ? 'admin' : 'client',
-        fullName: "",
       });
     }
   };
@@ -40,43 +37,13 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLogin) {
-      loginMutation.mutate({
-        username: formData.username,
-        password: formData.password,
-      });
-    } else {
-      registerMutation.mutate({
-        username: formData.username,
-        password: formData.password,
-        fullName: formData.fullName,
-        role: "client",
-      });
-    }
+    loginMutation.mutate({
+      username: formData.username,
+      password: formData.password,
+    });
   };
 
-  const isPending = loginMutation.isPending || registerMutation.isPending;
-
-  // Handle mode toggle (login/register)
-  const handleToggleMode = () => {
-    setIsLogin(!isLogin);
-    // Reset form but keep user type selection
-    if (!isLogin && userType) {
-      // Switching to login - pre-fill demo credentials
-      setFormData({
-        username: userType === 'perito' ? 'admin' : 'client',
-        password: userType === 'perito' ? 'admin' : 'client',
-        fullName: "",
-      });
-    } else {
-      // Switching to register - clear form
-      setFormData({
-        username: "",
-        password: "",
-        fullName: "",
-      });
-    }
-  };
+  const isPending = loginMutation.isPending;
 
   return (
     <div className="min-h-screen flex">
@@ -127,7 +94,7 @@ export default function AuthPage() {
                       <Building2 className="h-6 w-6" />
                     </div>
                     <div className="text-center">
-                      <div className="font-semibold text-sm">Azienda Perito</div>
+                      <div className="font-semibold text-sm">Res Nova</div>
                       <div className="text-xs text-muted-foreground mt-1">Gestione perizie</div>
                     </div>
                   </div>
@@ -172,39 +139,18 @@ export default function AuthPage() {
 
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground mb-2">
-              {isLogin ? "Benvenuto" : "Crea Account"}
+              Benvenuto
             </h1>
             <p className="text-muted-foreground">
-              {isLogin 
-                ? userType === 'perito' 
-                  ? "Accedi per gestire le perizie e il workflow completo" 
-                  : userType === 'leasing'
-                  ? "Accedi per monitorare le tue richieste perizie"
-                  : "Seleziona il tuo profilo per continuare"
-                : "Registrati per iniziare a utilizzare la piattaforma"}
+              {userType === 'perito' 
+                ? "Accedi per gestire le perizie e il workflow completo" 
+                : userType === 'leasing'
+                ? "Accedi per monitorare le tue richieste perizie"
+                : "Seleziona il tuo profilo per continuare"}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            {!isLogin && (
-              <div className="space-y-2">
-                <Label htmlFor="fullName" className="text-sm font-medium">
-                  Nome Completo
-                </Label>
-                <Input
-                  id="fullName"
-                  type="text"
-                  placeholder="Mario Rossi"
-                  value={formData.fullName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, fullName: e.target.value })
-                  }
-                  required={!isLogin}
-                  data-testid="input-fullname"
-                  className="h-12"
-                />
-              </div>
-            )}
 
             <div className="space-y-2">
               <Label htmlFor="username" className="text-sm font-medium">
@@ -255,33 +201,12 @@ export default function AuthPage() {
                 </>
               ) : (
                 <>
-                  {isLogin ? "Accedi" : "Registrati"}
+                  Accedi
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </>
               )}
             </Button>
           </form>
-
-          <div className="mt-6 text-center">
-            <button
-              type="button"
-              onClick={handleToggleMode}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-              data-testid="button-toggle-mode"
-            >
-              {isLogin ? (
-                <>
-                  Non hai un account?{" "}
-                  <span className="text-primary font-medium">Registrati</span>
-                </>
-              ) : (
-                <>
-                  Hai già un account?{" "}
-                  <span className="text-primary font-medium">Accedi</span>
-                </>
-              )}
-            </button>
-          </div>
         </div>
       </div>
 

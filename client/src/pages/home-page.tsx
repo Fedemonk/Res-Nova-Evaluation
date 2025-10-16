@@ -7,8 +7,9 @@ import { FilterBar } from "@/components/filter-bar";
 import { UserMenu } from "@/components/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NewPeriziaDialog } from "@/components/new-perizia-dialog";
+import { CreateLeasingDialog } from "@/components/create-leasing-dialog";
 import { Button } from "@/components/ui/button";
-import { Plus, FileSpreadsheet } from "lucide-react";
+import { Plus, FileSpreadsheet, UserPlus } from "lucide-react";
 import logoPath from "@assets/RESNOVA - Blu Navy-Photoroom_1760536196759.png";
 
 export type FilterValues = {
@@ -23,6 +24,7 @@ export default function HomePage() {
   const { user } = useAuth();
   const [filters, setFilters] = useState<FilterValues>({});
   const [isNewPeriziaOpen, setIsNewPeriziaOpen] = useState(false);
+  const [isCreateLeasingOpen, setIsCreateLeasingOpen] = useState(false);
 
   const { data: perizie = [], isLoading } = useQuery<Perizia[]>({
     queryKey: ["/api/perizie", filters],
@@ -101,6 +103,19 @@ export default function HomePage() {
                 Estrai Dati
               </Button>
               
+              {/* Solo periti possono creare credenziali leasing */}
+              {isPerito && (
+                <Button
+                  variant="outline"
+                  onClick={() => setIsCreateLeasingOpen(true)}
+                  data-testid="button-create-leasing"
+                  className="hover-elevate active-elevate-2"
+                >
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Crea Credenziali
+                </Button>
+              )}
+              
               {/* Sia enti leasing che periti possono creare richieste perizie */}
               <Button
                 onClick={() => setIsNewPeriziaOpen(true)}
@@ -129,6 +144,12 @@ export default function HomePage() {
       <NewPeriziaDialog
         open={isNewPeriziaOpen}
         onOpenChange={setIsNewPeriziaOpen}
+      />
+
+      {/* Create Leasing Dialog */}
+      <CreateLeasingDialog
+        open={isCreateLeasingOpen}
+        onOpenChange={setIsCreateLeasingOpen}
       />
     </div>
   );

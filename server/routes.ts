@@ -6,6 +6,16 @@ import { insertPeriziaSchema, insertMessageSchema, type Message } from "@shared/
 import { z } from "zod";
 import { generatePeriziaPDF } from "./pdf-generator";
 import { sendPeriziaCompletataEmail, sendNuovaRichiestaEmail, sendChatNotificationEmail } from "./resend-client";
+import { scrypt, randomBytes } from "crypto";
+import { promisify } from "util";
+
+const scryptAsync = promisify(scrypt);
+
+async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${buf.toString("hex")}.${salt}`;
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes (/api/register, /api/login, /api/logout, /api/user)
@@ -18,6 +28,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
     next();
   };
+
+  // POST /api/users/leasing - Create new leasing user (perito only)
+  app.post("/api/users/leasing", requireAuth, async (req, res) => {
+    try {
+      // Only periti can create leasing users
+      if (req.user!.role !== "perito") {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+
+      const createLeasingSchema = z.object({
+        username: z.string().min(3, "Username deve avere almeno 3 caratteri").max(50),
+        password: z.string().min(6, "Password deve avere almeno 6 caratteri"),
+        fullName: z.string().min(1, "Nome completo richiesto").max(100),
+      });
+
+      const validation = createLeasingSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({
+          error: "Dati non validi",
+          details: validation.error.errors,
+        });
+      }
+
+      // Check if username already exists
+      const existingUser = await storage.getUserByUsername(validation.data.username);
+      if (existingUser) {
+        return res.status(400).json({ error: "Username già esistente" });
+      }
+
+      const user = await storage.createUser({
+        username: validation.data.username,
+        password: await hashPassword(validation.data.password),
+        fullName: validation.data.fullName,
+        role: "leasing",
+      });
+
+      res.status(201).json({
+        id: user.id,
+        username: user.username,
+        fullName: user.fullName,
+        role: user.role,
+      });
+    } catch (error) {
+      console.error("Error creating leasing user:", error);
+      res.status(500).json({ error: "Errore nella creazione dell'utente" });
+    }
+  });
 
   // GET /api/perizie/export - Export perizie to Excel (MUST be before :id route)
   app.get("/api/perizie/export", requireAuth, async (req, res) => {
