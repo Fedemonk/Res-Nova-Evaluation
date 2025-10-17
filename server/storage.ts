@@ -10,7 +10,7 @@ import {
   messages
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, gte, lte, or, ilike, desc } from "drizzle-orm";
+import { eq, and, gte, lte, or, ilike, desc, sql } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
@@ -143,7 +143,7 @@ export class DatabaseStorage implements IStorage {
     if (filters?.importoMaggioreDi) {
       const importo = parseFloat(filters.importoMaggioreDi);
       if (!isNaN(importo)) {
-        conditions.push(gte(perizie.importo, importo.toString()));
+        conditions.push(sql`CAST(${perizie.importo} AS NUMERIC) >= ${importo}`);
       }
     }
 
@@ -151,7 +151,7 @@ export class DatabaseStorage implements IStorage {
     if (filters?.importoMinoreDi) {
       const importo = parseFloat(filters.importoMinoreDi);
       if (!isNaN(importo)) {
-        conditions.push(lte(perizie.importo, importo.toString()));
+        conditions.push(sql`CAST(${perizie.importo} AS NUMERIC) <= ${importo}`);
       }
     }
 

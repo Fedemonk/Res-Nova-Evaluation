@@ -420,6 +420,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // PATCH /api/perizie/:id/note - Update perizia note (leasing only)
+  app.patch("/api/perizie/:id/note", requireAuth, async (req, res) => {
+    try {
+      // Verify user owns this perizia
+      const perizia = await storage.getPerizia(req.params.id);
+      if (!perizia) {
+        return res.status(404).json({ error: "Perizia non trovata" });
+      }
+
+      // Only leasing users can update their own perizie notes
+      if (req.user!.role !== "leasing" || perizia.createdBy !== req.user!.id) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+
+      // Validate note
+      const noteSchema = z.object({
+        note: z.string().optional(),
+      });
+
+      const validation = noteSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Dati non validi", 
+          details: validation.error.errors 
+        });
+      }
+
+      // Normalize empty strings to null
+      const noteValue = validation.data.note && validation.data.note.trim() !== "" 
+        ? validation.data.note 
+        : null;
+
+      const updatedPerizia = await storage.updatePerizia(req.params.id, { note: noteValue });
+      res.json(updatedPerizia);
+    } catch (error) {
+      console.error("Error updating perizia note:", error);
+      res.status(500).json({ error: "Errore nell'aggiornamento della nota" });
+    }
+  });
+
   // GET /api/perizie/:id/messages - Get all messages for a perizia
   app.get("/api/perizie/:id/messages", requireAuth, async (req, res) => {
     try {

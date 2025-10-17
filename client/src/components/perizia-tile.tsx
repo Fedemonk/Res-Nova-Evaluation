@@ -3,6 +3,7 @@ import { Perizia, User as UserType } from "@shared/schema";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Link } from "wouter";
 import { 
   Building2, 
@@ -13,7 +14,8 @@ import {
   FileText,
   Edit,
   MoreVertical,
-  MessageSquare
+  MessageSquare,
+  Save
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -37,6 +39,8 @@ type PeriziaTileProps = {
 export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps) {
   const { toast } = useToast();
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [note, setNote] = useState(perizia.note || "");
+  const [isEditingNote, setIsEditingNote] = useState(false);
 
   const updateStatusMutation = useMutation({
     mutationFn: async (newStatus: string) => {
@@ -53,6 +57,27 @@ export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps
       toast({
         title: "Errore",
         description: "Impossibile aggiornare lo stato della perizia",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateNoteMutation = useMutation({
+    mutationFn: async (noteText: string) => {
+      await apiRequest("PATCH", `/api/perizie/${perizia.id}/note`, { note: noteText });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/perizie"] });
+      setIsEditingNote(false);
+      toast({
+        title: "Nota salvata",
+        description: "La nota è stata salvata con successo",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Errore",
+        description: "Impossibile salvare la nota",
         variant: "destructive",
       });
     },
@@ -198,6 +223,69 @@ export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps
           </div>
         )}
       </div>
+
+      {/* Note editabili (solo leasing) */}
+      {!isPerito && (
+        <div className="mb-4 pt-4 border-t">
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-sm font-medium text-foreground">Note</label>
+            {!isEditingNote && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsEditingNote(true)}
+                disabled={updateNoteMutation.isPending}
+                className="h-7 hover-elevate active-elevate-2"
+                data-testid="button-edit-note"
+              >
+                <Edit className="h-3 w-3 mr-1" />
+                Modifica
+              </Button>
+            )}
+          </div>
+          {isEditingNote ? (
+            <div className="space-y-2">
+              <Textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Aggiungi note personali..."
+                className="min-h-[80px] resize-none text-sm"
+                data-testid="textarea-note"
+              />
+              <div className="flex gap-2">
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => updateNoteMutation.mutate(note)}
+                  disabled={updateNoteMutation.isPending}
+                  className="hover-elevate active-elevate-2"
+                  data-testid="button-save-note"
+                >
+                  <Save className="h-3 w-3 mr-1" />
+                  Salva
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setNote(perizia.note || "");
+                    setIsEditingNote(false);
+                  }}
+                  disabled={updateNoteMutation.isPending}
+                  className="hover-elevate active-elevate-2"
+                  data-testid="button-cancel-note"
+                >
+                  Annulla
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground" data-testid="text-note-display">
+              {perizia.note || "Nessuna nota"}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Actions */}
       <div className="space-y-2">
