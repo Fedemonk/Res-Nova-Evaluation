@@ -185,7 +185,7 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
                       <FormItem>
                         <FormLabel>Società *</FormLabel>
                         <FormControl>
-                          <Input placeholder="Banca Sella" {...field} data-testid="input-societa" />
+                          <Input placeholder="Banca Nova" {...field} data-testid="input-societa" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
