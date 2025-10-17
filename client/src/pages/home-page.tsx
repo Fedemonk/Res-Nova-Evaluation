@@ -18,6 +18,22 @@ export type FilterValues = {
   richiedente?: string;
   dataFrom?: string;
   dataTo?: string;
+  // Nuovi filtri
+  stato?: "completate" | "in_corso" | "tutte";
+  tipo?: "desk" | "full" | "remarketing" | "new_business" | "tutti";
+  categoria?: "new_business" | "remarketing" | "tutte";
+  importoMaggioreDi?: string;
+  importoMinoreDi?: string;
+};
+
+export type ActiveFilters = {
+  societa: boolean;
+  richiedente: boolean;
+  dataRange: boolean;
+  stato: boolean;
+  tipo: boolean;
+  categoria: boolean;
+  importo: boolean;
 };
 
 export default function HomePage() {

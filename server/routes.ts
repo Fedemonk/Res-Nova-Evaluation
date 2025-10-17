@@ -132,13 +132,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // GET /api/perizie - Get all perizie with filters
   app.get("/api/perizie", requireAuth, async (req, res) => {
     try {
-      const { societa, contratto, richiedente, dataFrom, dataTo } = req.query;
+      const { 
+        societa, contratto, richiedente, dataFrom, dataTo,
+        stato, tipo, categoria, importoMaggioreDi, importoMinoreDi
+      } = req.query;
       const filters = {
         societa: societa as string,
         contratto: contratto as string,
         richiedente: richiedente as string,
         dataFrom: dataFrom as string,
         dataTo: dataTo as string,
+        stato: stato as string,
+        tipo: tipo as string,
+        categoria: categoria as string,
+        importoMaggioreDi: importoMaggioreDi as string,
+        importoMinoreDi: importoMinoreDi as string,
         userId: req.user!.id,
         userRole: req.user!.role,
       };
@@ -488,7 +496,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (recipientEmail) {
           await sendChatNotificationEmail(
             recipientEmail,
-            senderUser.fullName,
+            senderUser.fullName || senderUser.username,
             perizia.contratto,
             validation.data.message
           );

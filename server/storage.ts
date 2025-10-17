@@ -30,6 +30,11 @@ export interface IStorage {
     richiedente?: string;
     dataFrom?: string;
     dataTo?: string;
+    stato?: string;
+    tipo?: string;
+    categoria?: string;
+    importoMaggioreDi?: string;
+    importoMinoreDi?: string;
     userId?: string;
     userRole?: string;
   }): Promise<Perizia[]>;
@@ -83,6 +88,11 @@ export class DatabaseStorage implements IStorage {
     richiedente?: string;
     dataFrom?: string;
     dataTo?: string;
+    stato?: string;
+    tipo?: string;
+    categoria?: string;
+    importoMaggioreDi?: string;
+    importoMinoreDi?: string;
     userId?: string;
     userRole?: string;
   }): Promise<Perizia[]> {
@@ -105,6 +115,44 @@ export class DatabaseStorage implements IStorage {
     }
     if (filters?.dataTo) {
       conditions.push(lte(perizie.dataRichiesta, new Date(filters.dataTo)));
+    }
+
+    // Filtro stato: "in_corso" (in_attesa + in_lavorazione) o "completate"
+    if (filters?.stato && filters.stato !== "tutte") {
+      if (filters.stato === "in_corso") {
+        conditions.push(or(
+          eq(perizie.status, "in_attesa"),
+          eq(perizie.status, "in_lavorazione")
+        )!);
+      } else if (filters.stato === "completate") {
+        conditions.push(eq(perizie.status, "completata"));
+      }
+    }
+
+    // Filtro tipo: desk, full
+    if (filters?.tipo && filters.tipo !== "tutti") {
+      conditions.push(eq(perizie.tipo, filters.tipo));
+    }
+
+    // Filtro categoria: new_business, remarketing
+    if (filters?.categoria && filters.categoria !== "tutte") {
+      conditions.push(eq(perizie.categoria, filters.categoria));
+    }
+
+    // Filtro importo maggiore di N
+    if (filters?.importoMaggioreDi) {
+      const importo = parseFloat(filters.importoMaggioreDi);
+      if (!isNaN(importo)) {
+        conditions.push(gte(perizie.importo, importo.toString()));
+      }
+    }
+
+    // Filtro importo minore di N
+    if (filters?.importoMinoreDi) {
+      const importo = parseFloat(filters.importoMinoreDi);
+      if (!isNaN(importo)) {
+        conditions.push(lte(perizie.importo, importo.toString()));
+      }
     }
 
     // Role-based filtering: enti leasing only see their own perizie
