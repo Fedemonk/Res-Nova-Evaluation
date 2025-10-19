@@ -24,18 +24,24 @@ export function CreateLeasingDialog({ open, onOpenChange }: CreateLeasingDialogP
     username: "",
     password: "",
     fullName: "",
+    societa: "",
   });
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
-      await apiRequest("POST", "/api/users/leasing", data);
+      await apiRequest("POST", "/api/users/leasing", {
+        username: data.username,
+        password: data.password,
+        fullName: data.fullName,
+        societa: data.societa,
+      });
     },
     onSuccess: () => {
       toast({
         title: "Utente creato",
         description: "Le credenziali sono state create con successo",
       });
-      setFormData({ username: "", password: "", fullName: "" });
+      setFormData({ username: "", password: "", fullName: "", societa: "" });
       onOpenChange(false);
     },
     onError: (error: any) => {
@@ -49,12 +55,26 @@ export function CreateLeasingDialog({ open, onOpenChange }: CreateLeasingDialogP
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createMutation.mutate(formData);
+
+    const societaTrimmed = formData.societa.trim();
+    if (!societaTrimmed) {
+      toast({
+        title: "Campo obbligatorio",
+        description: "Inserisci la Società di leasing.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Opzionale: ulteriori controlli minimi
+    // if (formData.password.length < 6) { ... }
+
+    createMutation.mutate({ ...formData, societa: societaTrimmed });
   };
 
   const handleClose = () => {
     if (!createMutation.isPending) {
-      setFormData({ username: "", password: "", fullName: "" });
+      setFormData({ username: "", password: "", fullName: "", societa: "" });
       onOpenChange(false);
     }
   };
@@ -82,6 +102,24 @@ export function CreateLeasingDialog({ open, onOpenChange }: CreateLeasingDialogP
               required
               disabled={createMutation.isPending}
               data-testid="input-leasing-fullname"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="societa" className="text-sm font-medium">
+              Società <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="societa"
+              type="text"
+              placeholder="Es. Banca Nova"
+              value={formData.societa}
+              onChange={(e) =>
+                setFormData({ ...formData, societa: e.target.value })
+              }
+              required
+              disabled={createMutation.isPending}
+              data-testid="input-leasing-societa"
             />
           </div>
 
@@ -124,27 +162,23 @@ export function CreateLeasingDialog({ open, onOpenChange }: CreateLeasingDialogP
             </p>
           </div>
 
-          <div className="flex gap-3 pt-4">
+          <div className="flex justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={handleClose}
               disabled={createMutation.isPending}
-              className="flex-1"
-              data-testid="button-cancel-leasing"
             >
               Annulla
             </Button>
             <Button
               type="submit"
               disabled={createMutation.isPending}
-              className="flex-1"
-              data-testid="button-submit-leasing"
             >
               {createMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creazione...
+                  Salvataggio...
                 </>
               ) : (
                 "Crea Utente"

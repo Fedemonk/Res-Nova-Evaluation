@@ -1,12 +1,16 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
-import { Express } from "express";
+import { Express, type Request, type Response, type NextFunction } from "express";
 import session from "express-session";
+// import type { SessionOptions } from "express-session";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
 import { z } from "zod";
+
+// Derive SessionOptions type from express-session default export
+type SessionOptions = Parameters<typeof session>[0];
 
 declare global {
   namespace Express {
@@ -42,13 +46,21 @@ async function comparePasswords(supplied: string, stored: string) {
 }
 
 export function setupAuth(app: Express) {
-  const sessionSettings: session.SessionOptions = {
-    secret: process.env.SESSION_SECRET!,
+  // Determina il secret della sessione: usa env oppure un fallback in DEMO_MODE
+  const sessionSecret = process.env.SESSION_SECRET || (process.env.DEMO_MODE === "true" ? "demo-secret-change-me" : undefined);
+  if (!sessionSecret) {
+    throw new Error("SESSION_SECRET non impostato. Imposta la variabile di ambiente oppure abilita DEMO_MODE=true per usare un secret di sviluppo.");
+  }
+
+  const sessionSettings: SessionOptions = {
+    secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
     store: storage.sessionStore,
     cookie: {
-      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 giorni
+      sameSite: "lax",
+      secure: false,
     },
   };
 
@@ -58,7 +70,7 @@ export function setupAuth(app: Express) {
   app.use(passport.session());
 
   passport.use(
-    new LocalStrategy(async (username, password, done) => {
+    new LocalStrategy(async (username: string, password: string, done: (err: any, user?: Express.User | false | null) => void) => {
       const user = await storage.getUserByUsername(username);
       if (!user || !(await comparePasswords(password, user.password))) {
         return done(null, false);
@@ -68,13 +80,13 @@ export function setupAuth(app: Express) {
     }),
   );
 
-  passport.serializeUser((user, done) => done(null, user.id));
-  passport.deserializeUser(async (id: string, done) => {
+  passport.serializeUser((user: Express.User, done: (err: any, id?: any) => void) => done(null, user.id));
+  passport.deserializeUser(async (id: string, done: (err: any, user?: Express.User | false | null) => void) => {
     const user = await storage.getUser(id);
     done(null, user);
   });
 
-  app.post("/api/register", async (req, res, next) => {
+  app.post("/api/register", async (req: Request, res: Response, next: NextFunction) => {
     // Validate input with Zod
     const validation = registerSchema.safeParse(req.body);
     if (!validation.success) {
@@ -98,13 +110,13 @@ export function setupAuth(app: Express) {
       role: "leasing", // Always leasing (ente leasing) for public registration
     });
 
-    req.login(user, (err) => {
+    req.login(user, (err: any) => {
       if (err) return next(err);
       res.status(201).json(user);
     });
   });
 
-  app.post("/api/login", (req, res, next) => {
+  app.post("/api/login", (req: Request, res: Response, next: NextFunction) => {
     // Validate input with Zod
     const validation = loginSchema.safeParse(req.body);
     if (!validation.success) {
@@ -115,18 +127,18 @@ export function setupAuth(app: Express) {
     }
 
     passport.authenticate("local")(req, res, next);
-  }, (req, res) => {
+  }, (req: Request, res: Response) => {
     res.status(200).json(req.user);
   });
 
-  app.post("/api/logout", (req, res, next) => {
-    req.logout((err) => {
+  app.post("/api/logout", (req: Request, res: Response, next: NextFunction) => {
+    req.logout((err: any) => {
       if (err) return next(err);
       res.sendStatus(200);
     });
   });
 
-  app.get("/api/user", (req, res) => {
+  app.get("/api/user", (req: Request, res: Response) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     res.json(req.user);
   });

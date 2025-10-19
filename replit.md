@@ -48,7 +48,7 @@ I prefer simple language and clear, concise explanations. I want iterative devel
     - Automatic date tracking: dataAccettazione (set when status → "in_lavorazione"), dataConclusione (set when status → "completata")
     - Enhanced perizia detail page with organized sections:
         - "Note in Evidenza": Prezzo Congruo, Dichiarazione Regolare, Bene Assemblato Costruttore Non Conosciuto
-        - "Note da Attenzionare": Stato Conformità (with visual indicators: ✅ Conforme, ⚠ Non Conforme Lieve, ✖ Non Conforme Grave), Note field
+        - "Note da Attenzionare": Stato Conformità (with visual indicators: ✅ Conforme, ⚠ Da completare, ✖ Non conforme), Note field
     - Date display in perizia header (dataAccettazione, dataConclusione shown with DESK/Remarketing badges)
 - **Chat System:** Secure, role-aware messaging with email notifications.
 - **Reporting:** PDF download for completed appraisals.

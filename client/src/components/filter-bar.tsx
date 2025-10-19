@@ -23,17 +23,19 @@ import {
 type FilterBarProps = {
   filters: FilterValues;
   onFiltersChange: (filters: FilterValues) => void;
+  isPerito?: boolean;
 };
 
-export function FilterBar({ filters, onFiltersChange }: FilterBarProps) {
+export function FilterBar({ filters, onFiltersChange, isPerito }: FilterBarProps) {
   const [activeFilters, setActiveFilters] = useState<ActiveFilters>({
     societa: true,
-    richiedente: true,
-    dataRange: true,
+    richiedente: false,
+    dataRange: false,
     stato: true,
     tipo: true,
     categoria: true,
-    importo: true,
+    importo: false,
+    esito: true,
   });
 
   const hasActiveFilters = Object.values(filters).some((value) => value);
@@ -118,15 +120,25 @@ export function FilterBar({ filters, onFiltersChange }: FilterBarProps) {
               <Checkbox checked={activeFilters.importo} />
               <span>Filtro Importo</span>
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
             <DropdownMenuItem 
-              onClick={() => toggleFilter('societa')}
+              onClick={() => toggleFilter('esito')}
               className="flex items-center gap-2"
-              data-testid="menu-toggle-societa"
+              data-testid="menu-toggle-esito"
             >
-              <Checkbox checked={activeFilters.societa} />
-              <span>Società</span>
+              <Checkbox checked={activeFilters.esito} />
+              <span>Esito</span>
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {isPerito && (
+              <DropdownMenuItem 
+                onClick={() => toggleFilter('societa')}
+                className="flex items-center gap-2"
+                data-testid="menu-toggle-societa"
+              >
+                <Checkbox checked={activeFilters.societa} />
+                <span>Società</span>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem 
               onClick={() => toggleFilter('richiedente')}
               className="flex items-center gap-2"
@@ -259,6 +271,32 @@ export function FilterBar({ filters, onFiltersChange }: FilterBarProps) {
                   </div>
                 )}
 
+                {/* Esito */}
+                {activeFilters.esito && (
+                  <div>
+                    <Label htmlFor="filter-esito" className="text-sm">Esito</Label>
+                    <Select 
+                      value={filters.esito || "tutti"} 
+                      onValueChange={(value) => 
+                        onFiltersChange({ ...filters, esito: value as any })
+                      }
+                    >
+                      <SelectTrigger 
+                        id="filter-esito" 
+                        className="mt-1.5"
+                        data-testid="select-filter-esito"
+                      >
+                        <SelectValue placeholder="Seleziona esito" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="tutti">Tutti</SelectItem>
+                        <SelectItem value="congruo">Congruo</SelectItem>
+                        <SelectItem value="non_congruo">Non congruo</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
                 {/* Filtri Importo */}
                 {activeFilters.importo && (
                   <div className="grid grid-cols-2 gap-3">
@@ -294,7 +332,7 @@ export function FilterBar({ filters, onFiltersChange }: FilterBarProps) {
                 )}
 
                 {/* Società */}
-                {activeFilters.societa && (
+                {isPerito && activeFilters.societa && (
                   <div>
                     <Label htmlFor="filter-societa" className="text-sm">Società</Label>
                     <Input

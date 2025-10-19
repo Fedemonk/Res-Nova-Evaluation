@@ -13,39 +13,73 @@ type KanbanBoardProps = {
 
 export function KanbanBoard({ perizie, isLoading, isPerito, currentUser }: KanbanBoardProps) {
   // Filter perizie by status
+  const bozze = perizie.filter((p) => p.status === "bozza");
   const inAttesa = perizie.filter((p) => p.status === "in_attesa");
   const inLavorazione = perizie.filter((p) => p.status === "in_lavorazione");
   const completate = perizie.filter((p) => p.status === "completata");
 
-  // Colonne secondo PDF:
-  // Perito: Accettazione (in_attesa), In Lavorazione, Completata
-  // Leasing: In attesa (in_attesa), In lavorazione, Completata
-  const columns = [
-    {
-      id: "in_attesa",
-      title: isPerito ? "Accettazione" : "In attesa",
-      perizie: inAttesa,
-      icon: isPerito ? Inbox : Clock,
-      colorClass: isPerito ? "bg-info/10 border-info/30" : "bg-muted/50 border-muted",
-      badgeVariant: "default" as const,
-    },
-    {
-      id: "in_lavorazione",
-      title: "In Lavorazione",
-      perizie: inLavorazione,
-      icon: ClipboardList,
-      colorClass: "bg-warning/10 border-warning/30",
-      badgeVariant: "default" as const,
-    },
-    {
-      id: "completata",
-      title: "Completata",
-      perizie: completate,
-      icon: CheckCircle,
-      colorClass: "bg-success/10 border-success/30",
-      badgeVariant: "default" as const,
-    },
-  ];
+  // Colonne per ruolo
+  const columns = isPerito
+    ? [
+        {
+          id: "in_attesa",
+          title: "Accettazione",
+          perizie: inAttesa,
+          icon: Inbox,
+          colorClass: "bg-info/10 border-info/30",
+          badgeVariant: "default" as const,
+        },
+        {
+          id: "in_lavorazione",
+          title: "In Lavorazione",
+          perizie: inLavorazione,
+          icon: ClipboardList,
+          colorClass: "bg-warning/10 border-warning/30",
+          badgeVariant: "default" as const,
+        },
+        {
+          id: "completata",
+          title: "Completata",
+          perizie: completate,
+          icon: CheckCircle,
+          colorClass: "bg-success/10 border-success/30",
+          badgeVariant: "default" as const,
+        },
+      ]
+    : [
+        {
+          id: "bozza",
+          title: "Bozze",
+          perizie: bozze,
+          icon: Inbox,
+          colorClass: "bg-muted/50 border-muted",
+          badgeVariant: "default" as const,
+        },
+        {
+          id: "in_attesa",
+          title: "In attesa",
+          perizie: inAttesa,
+          icon: Clock,
+          colorClass: "bg-muted/50 border-muted",
+          badgeVariant: "default" as const,
+        },
+        {
+          id: "in_lavorazione",
+          title: "In Lavorazione",
+          perizie: inLavorazione,
+          icon: ClipboardList,
+          colorClass: "bg-warning/10 border-warning/30",
+          badgeVariant: "default" as const,
+        },
+        {
+          id: "completata",
+          title: "Completata",
+          perizie: completate,
+          icon: CheckCircle,
+          colorClass: "bg-success/10 border-success/30",
+          badgeVariant: "default" as const,
+        },
+      ];
 
   if (isLoading) {
     return (

@@ -13,17 +13,38 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Send, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
+// remove: import { format } from "date-fns";
+// remove: import { it } from "date-fns/locale";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { safeFormatDateTime } from "@/lib/date";
+
+// Helper per formattare in modo sicuro la data dei messaggi
+function safeFormatMessageDate(value?: string | number | Date) {
+  return safeFormatDateTime(value, "");
+}
 
 type ChatDialogProps = {
   periziaId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   currentUser: User;
+  otherInitials?: string;
+  otherName?: string;
 };
 
-export function ChatDialog({ periziaId, open, onOpenChange, currentUser }: ChatDialogProps) {
+function getInitials(name: string) {
+  if (!name) return "";
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+export function ChatDialog({ periziaId, open, onOpenChange, currentUser, otherInitials, otherName }: ChatDialogProps) {
   const [message, setMessage] = useState("");
   const { toast } = useToast();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -72,6 +93,11 @@ export function ChatDialog({ periziaId, open, onOpenChange, currentUser }: ChatD
     }
   }, [messages]);
 
+  const currentDisplayName = currentUser.fullName || currentUser.username;
+  const currentInitials = getInitials(currentDisplayName);
+  const otherInitialsResolved = otherInitials ?? (currentUser.role === "perito" ? "EL" : "PE");
+  const otherDisplayName = otherName ?? (currentUser.role === "perito" ? "Ente Leasing" : "Perito");
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px] h-[600px] flex flex-col" data-testid="dialog-chat">
@@ -90,16 +116,35 @@ export function ChatDialog({ periziaId, open, onOpenChange, currentUser }: ChatD
             </div>
           ) : (
             <div className="space-y-4 pb-4">
-              {messages.map((msg) => {
+              {messages.map((msg, idx) => {
                 const isCurrentUser = msg.senderId === currentUser.id;
+                const prev = messages[idx - 1];
+                const next = messages[idx + 1];
+                const prevSameSender = prev && prev.senderId === msg.senderId;
+                const nextSameSender = next && next.senderId === msg.senderId;
+
+                const bubbleCorners = isCurrentUser
+                  ? `rounded-2xl rounded-tl-2xl rounded-bl-2xl ${prevSameSender ? "rounded-tr-md" : "rounded-tr-2xl"} ${nextSameSender ? "rounded-br-md" : "rounded-br-2xl"}`
+                  : `rounded-2xl rounded-tr-2xl rounded-br-2xl ${prevSameSender ? "rounded-tl-md" : "rounded-tl-2xl"} ${nextSameSender ? "rounded-bl-md" : "rounded-bl-2xl"}`;
+
                 return (
                   <div
                     key={msg.id}
-                    className={`flex ${isCurrentUser ? "justify-end" : "justify-start"}`}
+                    className={`flex items-end gap-3 ${isCurrentUser ? "justify-end" : "justify-start"}`}
                     data-testid={`message-${msg.id}`}
                   >
+                    {!isCurrentUser && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Avatar className="h-8 w-8">
+                            <AvatarFallback>{otherInitialsResolved}</AvatarFallback>
+                          </Avatar>
+                        </TooltipTrigger>
+                        <TooltipContent>{otherDisplayName}</TooltipContent>
+                      </Tooltip>
+                    )}
                     <div
-                      className={`max-w-[70%] rounded-lg px-4 py-2 ${
+                      className={`max-w-[70%] ${bubbleCorners} px-4 py-2 ${
                         isCurrentUser
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted text-foreground"
@@ -107,9 +152,19 @@ export function ChatDialog({ periziaId, open, onOpenChange, currentUser }: ChatD
                     >
                       <p className="text-sm break-words">{msg.message}</p>
                       <p className={`text-xs mt-1 ${isCurrentUser ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
-                        {format(new Date(msg.createdAt), "dd MMM HH:mm", { locale: it })}
+                        {safeFormatMessageDate(msg.createdAt)}
                       </p>
                     </div>
+                    {isCurrentUser && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Avatar className="h-8 w-8">
+                            <AvatarFallback>{currentInitials}</AvatarFallback>
+                          </Avatar>
+                        </TooltipTrigger>
+                        <TooltipContent>{currentDisplayName}</TooltipContent>
+                      </Tooltip>
+                    )}
                   </div>
                 );
               })}

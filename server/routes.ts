@@ -1,8 +1,8 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
-import { insertPeriziaSchema, insertMessageSchema, type Message } from "@shared/schema";
+import { insertPeriziaSchema, insertMessageSchema, insertUserSchema, type Message } from "@shared/schema";
 import { z } from "zod";
 import { generatePeriziaPDF } from "./pdf-generator";
 import { sendPeriziaCompletataEmail, sendNuovaRichiestaEmail, sendChatNotificationEmail } from "./resend-client";
@@ -22,7 +22,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   setupAuth(app);
 
   // Middleware to check authentication
-  const requireAuth = (req: any, res: any, next: any) => {
+  const requireAuth = (req: Request, res: Response, next: NextFunction) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ error: "Non autenticato" });
     }
@@ -30,7 +30,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   };
 
   // POST /api/users/leasing - Create new leasing user (perito only)
-  app.post("/api/users/leasing", requireAuth, async (req, res) => {
+  app.post("/api/users/leasing", requireAuth, async (req: Request, res: Response) => {
     try {
       // Only periti can create leasing users
       if (req.user!.role !== "perito") {
@@ -38,9 +38,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const createLeasingSchema = z.object({
-        username: z.string().min(3, "Username deve avere almeno 3 caratteri").max(50),
+        username: z.string().min(3, "Username deve avere almeno 3 caratteri"),
         password: z.string().min(6, "Password deve avere almeno 6 caratteri"),
-        fullName: z.string().min(1, "Nome completo richiesto").max(100),
+        fullName: z.string().min(1, "Nome completo obbligatorio"),
+        societa: z.string().min(1, "Società obbligatoria"),
       });
 
       const validation = createLeasingSchema.safeParse(req.body);
@@ -61,6 +62,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         username: validation.data.username,
         password: await hashPassword(validation.data.password),
         fullName: validation.data.fullName,
+        societa: validation.data.societa,
         role: "leasing",
       });
 
@@ -77,7 +79,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/perizie/export - Export perizie to Excel (MUST be before :id route)
-  app.get("/api/perizie/export", requireAuth, async (req, res) => {
+  app.get("/api/perizie/export", requireAuth, async (req: Request, res: Response) => {
     try {
       const { societa, contratto, richiedente, dataFrom, dataTo } = req.query;
       const filters = {
@@ -104,11 +106,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         "Importo",
       ];
       
+      // Helper: format a date value safely for 'it-IT' locale (for CSV export)
+      function safeLocaleDate(value: unknown): string {
+        if (!value) return "";
+        const d = new Date(value as any);
+        return isNaN(d.getTime()) ? "" : d.toLocaleDateString("it-IT");
+      }
+
       const rows = perizie.map((p) => [
         p.contratto,
         p.societa,
         p.richiedente,
-        new Date(p.dataRichiesta).toLocaleDateString("it-IT"),
+        safeLocaleDate(p.dataRichiesta),
         p.tipo.toUpperCase(),
         p.categoria === "new_business" ? "New Business" : "Remarketing",
         p.status,
@@ -130,11 +139,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/perizie - Get all perizie with filters
-  app.get("/api/perizie", requireAuth, async (req, res) => {
+  app.get("/api/perizie", requireAuth, async (req: Request, res: Response) => {
     try {
       const { 
         societa, contratto, richiedente, dataFrom, dataTo,
-        stato, tipo, categoria, importoMaggioreDi, importoMinoreDi
+        stato, tipo, categoria, importoMaggioreDi, importoMinoreDi, esito
       } = req.query;
       const filters = {
         societa: societa as string,
@@ -147,6 +156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         categoria: categoria as string,
         importoMaggioreDi: importoMaggioreDi as string,
         importoMinoreDi: importoMinoreDi as string,
+        esito: esito as string,
         userId: req.user!.id,
         userRole: req.user!.role,
       };
@@ -160,7 +170,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/perizie/:id - Get single perizia
-  app.get("/api/perizie/:id", requireAuth, async (req, res) => {
+  app.get("/api/perizie/:id", requireAuth, async (req: Request, res: Response) => {
     try {
       const perizia = await storage.getPerizia(req.params.id);
       if (!perizia) {
@@ -180,7 +190,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/perizie - Create new perizia (with Zod validation)
-  app.post("/api/perizie", requireAuth, async (req, res) => {
+  app.post("/api/perizie", requireAuth, async (req: Request, res: Response) => {
     try {
       // Validate input with Zod schema
       const validation = insertPeriziaSchema.safeParse({
@@ -203,9 +213,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const perizia = await storage.createPerizia(data);
       
-      // Send email notification to perito when new perizia is created
+      // Send email notification to perito when new perizia is created (skip drafts)
       const peritoEmail = process.env.PERITO_EMAIL;
-      if (peritoEmail) {
+      if (peritoEmail && perizia.status !== "bozza") {
         try {
           await sendNuovaRichiestaEmail(
             peritoEmail,
@@ -228,11 +238,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // PATCH /api/perizie/:id - Update perizia details
-  app.patch("/api/perizie/:id", requireAuth, async (req, res) => {
+  // NEW: POST /api/perizie/:id/allegati - upload attachments (JSON base64)
+  app.post("/api/perizie/:id/allegati", requireAuth, async (req: Request, res: Response) => {
     try {
-      // Only periti can update perizia details
-      if (req.user!.role !== "perito") {
+      const { id } = req.params as any;
+      const perizia = await storage.getPerizia(id);
+      if (!perizia) return res.status(404).json({ error: "Perizia non trovata" });
+      // Leasing can upload only for their own perizie
+      if (req.user!.role === "leasing" && perizia.createdBy !== req.user!.id) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+
+      const uploadSchema = z.object({
+        tipo: z.string().min(1),
+        files: z.array(
+          z.object({
+            fileName: z.string().min(1),
+            contentType: z.string().min(1),
+            base64: z.string().min(1),
+          })
+        ).min(1),
+      });
+
+      const parsed = uploadSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Dati allegati non validi", details: parsed.error.errors });
+      }
+
+      const { tipo, files } = parsed.data;
+      const existing = (perizia as any).allegati || {};
+      const now = new Date().toISOString();
+      const withTimestamps = files.map((f) => ({ ...f, uploadedAt: now }));
+      existing[tipo] = [...(existing[tipo] || []), ...withTimestamps];
+
+      const updated = await storage.updatePerizia(id, { allegati: existing } as any);
+      return res.status(200).json({ allegati: updated?.allegati || existing });
+    } catch (error) {
+      console.error("Errore upload allegati:", error);
+      return res.status(500).json({ error: "Errore nel caricamento degli allegati" });
+    }
+  });
+
+  // PATCH /api/perizie/:id - Update perizia details
+  app.patch("/api/perizie/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      // Permissions: periti always allowed; leasing allowed only on own drafts
+      const targetPerizia = await storage.getPerizia(req.params.id);
+      if (!targetPerizia) {
+        return res.status(404).json({ error: "Perizia non trovata" });
+      }
+      const isPerito = req.user!.role === "perito";
+      const isLeasingOwnDraft = req.user!.role === "leasing" && targetPerizia.createdBy === req.user!.id && targetPerizia.status === "bozza";
+      if (!isPerito && !isLeasingOwnDraft) {
         return res.status(403).json({ error: "Non autorizzato" });
       }
 
@@ -284,6 +341,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         indirizzoSopralluogo: z.string().optional(),
         referenteSopralluogo: z.string().optional(),
         descrizioneSopralluogo: z.string().optional(),
+        // Documentation list
+        documentazione: z.array(z.string()).optional(),
       }).transform((data) => {
         // Convert empty strings to undefined for optional fields, preserve explicit null for clearing
         const cleaned: any = {};
@@ -323,8 +382,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // DELETE /api/perizie/:id - Delete perizia
+  app.delete("/api/perizie/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const perizia = await storage.getPerizia(req.params.id);
+      if (!perizia) {
+        return res.status(404).json({ error: "Perizia non trovata" });
+      }
+
+      const isPerito = req.user!.role === "perito";
+      const isLeasingOwnDraft = req.user!.role === "leasing" && perizia.createdBy === req.user!.id && perizia.status === "bozza";
+
+      if (!isPerito && !isLeasingOwnDraft) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+
+      await storage.deletePerizia(req.params.id);
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting perizia:", error);
+      res.status(500).json({ error: "Errore nell'eliminazione della perizia" });
+    }
+  });
+
   // GET /api/perizie/:id/pdf - Download PDF for completed perizia
-  app.get("/api/perizie/:id/pdf", requireAuth, async (req, res) => {
+  app.get("/api/perizie/:id/pdf", requireAuth, async (req: Request, res: Response) => {
     try {
       const perizia = await storage.getPerizia(req.params.id);
       
@@ -356,13 +438,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // PATCH /api/perizie/:id/status - Update perizia status (with validation & email notification)
-  app.patch("/api/perizie/:id/status", requireAuth, async (req, res) => {
+  app.patch("/api/perizie/:id/status", requireAuth, async (req: Request, res: Response) => {
     try {
-      // Only periti can update status (gestiscono il workflow)
-      if (req.user!.role !== "perito") {
-        return res.status(403).json({ error: "Non autorizzato" });
-      }
-
       // Validate status value
       const statusSchema = z.object({
         status: z.enum(["in_attesa", "in_lavorazione", "completata"]),
@@ -376,52 +453,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const perizia = await storage.updatePeriziaStatus(req.params.id, validation.data.status);
-
+      const desiredStatus = validation.data.status;
+      const perizia = await storage.getPerizia(req.params.id);
       if (!perizia) {
         return res.status(404).json({ error: "Perizia non trovata" });
       }
 
-      // Send email notification when perizia is completed
-      if (validation.data.status === "completata" && perizia.emailNotifica) {
-        try {
-          await sendPeriziaCompletataEmail(
-            perizia.emailNotifica,
-            perizia.contratto,
-            perizia.societa
-          );
-          console.log(`Email inviata a ${perizia.emailNotifica} per perizia ${perizia.contratto}`);
-        } catch (emailError) {
-          console.error("Errore invio email:", emailError);
-          // Non bloccare la risposta se l'email fallisce
+      const isPerito = req.user!.role === "perito";
+      const isLeasing = req.user!.role === "leasing";
+
+      if (isPerito) {
+        const updated = await storage.updatePeriziaStatus(req.params.id, desiredStatus);
+
+        // Send email notification when perizia is completed
+        if (desiredStatus === "completata" && updated?.emailNotifica) {
+          try {
+            await sendPeriziaCompletataEmail(
+              updated.emailNotifica,
+              updated.contratto,
+              updated.societa
+            );
+            console.log(`Email inviata a ${updated.emailNotifica} per perizia ${updated.contratto}`);
+          } catch (emailError) {
+            console.error("Errore invio email:", emailError);
+            // Non bloccare la risposta se l'email fallisce
+          }
         }
+
+        return res.json(updated);
       }
 
-      res.json(perizia);
+      // Allow leasing to advance drafts they own to 'in_attesa' or 'in_lavorazione'
+      if (isLeasing) {
+        if (perizia.createdBy !== req.user!.id) {
+          return res.status(403).json({ error: "Non autorizzato" });
+        }
+        if (perizia.status !== "bozza" || (desiredStatus !== "in_attesa" && desiredStatus !== "in_lavorazione")) {
+          return res.status(400).json({ error: "Transizione di stato non consentita" });
+        }
+        const updated = await storage.updatePeriziaStatus(req.params.id, desiredStatus);
+        return res.json(updated);
+      }
+
+      return res.status(403).json({ error: "Non autorizzato" });
     } catch (error) {
       console.error("Error updating perizia status:", error);
       res.status(500).json({ error: "Errore nell'aggiornamento dello stato" });
     }
   });
 
-  // DELETE /api/perizie/:id - Delete perizia
-  app.delete("/api/perizie/:id", requireAuth, async (req, res) => {
-    try {
-      // Only periti can delete
-      if (req.user!.role !== "perito") {
-        return res.status(403).json({ error: "Non autorizzato" });
-      }
-
-      await storage.deletePerizia(req.params.id);
-      res.sendStatus(204);
-    } catch (error) {
-      console.error("Error deleting perizia:", error);
-      res.status(500).json({ error: "Errore nell'eliminazione della perizia" });
-    }
-  });
 
   // PATCH /api/perizie/:id/note - Update perizia note (leasing only)
-  app.patch("/api/perizie/:id/note", requireAuth, async (req, res) => {
+  app.patch("/api/perizie/:id/note", requireAuth, async (req: Request, res: Response) => {
     try {
       // Verify user owns this perizia
       const perizia = await storage.getPerizia(req.params.id);
@@ -461,7 +544,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // GET /api/perizie/:id/messages - Get all messages for a perizia
-  app.get("/api/perizie/:id/messages", requireAuth, async (req, res) => {
+  app.get("/api/perizie/:id/messages", requireAuth, async (req: Request, res: Response) => {
     try {
       // Verify user is authorized to access this perizia's messages
       const perizia = await storage.getPerizia(req.params.id);
@@ -485,7 +568,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/perizie/:id/messages - Create a new message
-  app.post("/api/perizie/:id/messages", requireAuth, async (req, res) => {
+  app.post("/api/perizie/:id/messages", requireAuth, async (req: Request, res: Response) => {
     try {
       // Verify user is authorized and perizia is in correct status
       const perizia = await storage.getPerizia(req.params.id);

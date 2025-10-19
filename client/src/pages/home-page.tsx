@@ -24,6 +24,7 @@ export type FilterValues = {
   categoria?: "new_business" | "remarketing" | "tutte";
   importoMaggioreDi?: string;
   importoMinoreDi?: string;
+  esito?: "tutti" | "congruo" | "non_congruo";
 };
 
 export type ActiveFilters = {
@@ -34,6 +35,7 @@ export type ActiveFilters = {
   tipo: boolean;
   categoria: boolean;
   importo: boolean;
+  esito: boolean;
 };
 
 export default function HomePage() {
@@ -76,7 +78,7 @@ export default function HomePage() {
             <img 
               src={logoPath} 
               alt="RESNOVA" 
-              className="h-28 w-auto object-contain"
+              className="h-56 w-auto object-contain"
               data-testid="img-logo-header"
             />
             <div className="hidden md:block h-6 w-px bg-border" />
@@ -144,12 +146,20 @@ export default function HomePage() {
             </div>
           </div>
 
-          <FilterBar filters={filters} onFiltersChange={setFilters} />
+          <FilterBar 
+            filters={filters} 
+            onFiltersChange={setFilters} 
+            isPerito={isPerito} 
+          />
+          <div className="mt-2 flex items-center gap-4 text-sm text-muted-foreground">
+            <span>Congrue: {perizie.filter(p => p.valoreCongruo === "congruo").length}</span>
+            <span>Non congrue: {perizie.filter(p => p.valoreCongruo === "non_congruo").length}</span>
+          </div>
         </div>
 
         {/* Kanban Board */}
         <KanbanBoard 
-          perizie={perizie} 
+          perizie={(filters.esito && filters.esito !== "tutti") ? perizie.filter(p => p.valoreCongruo === filters.esito) : perizie} 
           isLoading={isLoading} 
           isPerito={isPerito}
           currentUser={user!}

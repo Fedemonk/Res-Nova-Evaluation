@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -33,6 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Save, Send } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useAuth } from "@/hooks/use-auth";
 
 const periziaFormSchema = z.object({
   contratto: z.string().min(1, "Contratto richiesto"),
@@ -74,32 +75,117 @@ type NewPeriziaDialogProps = {
 export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) {
   const { toast } = useToast();
   const [saveMode, setSaveMode] = useState<"draft" | "submit">("submit");
+  const { user } = useAuth();
+  const isLeasing = user?.role === "leasing";
+  const actionRef = useRef<"draft" | "submit">("submit");
+
+  const [uploadedDocs, setUploadedDocs] = useState<Record<string, File[]>>({});
 
   const form = useForm<PeriziaFormValues>({
     resolver: zodResolver(periziaFormSchema),
     defaultValues: {
+      // Required
       tipo: "desk",
       categoria: "new_business",
       statoNuovoUsato: "N",
       documentazione: [],
+      // Initialize all optional string fields to empty string to keep inputs controlled
+      contratto: "",
+      societa: "",
+      richiedente: "",
+      dataRichiesta: "",
+      emailNotifica: "",
+      conduttore: "",
+      fornitore: "",
+      importo: "",
+      descrizione: "",
+      marca: "",
+      modello: "",
+      matricola: "",
+      annoCostruzione: "",
+      tipologia: "",
+      difficoltaAsporto: "",
+      ricezione_mercato: "",
+      note: "",
+      dataSopralluogo: "",
+      societaSopralluogo: "",
+      indirizzoSopralluogo: "",
+      referenteSopralluogo: "",
     },
   });
 
+  const toBase64 = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = reader.result as string;
+        // result includes data:...;base64, prefix – strip it
+        const base64 = result.split(",")[1] || result;
+        resolve(base64);
+      };
+      reader.onerror = (err) => reject(err);
+      reader.readAsDataURL(file);
+    });
+
   const createPeriziaMutation = useMutation({
     mutationFn: async (data: PeriziaFormValues) => {
-      // Tutte le nuove perizie iniziano in "in_attesa"
-      await apiRequest("POST", "/api/perizie", { ...data, status: "in_attesa" });
+      const statusToUse = isLeasing && actionRef.current === "draft" ? "bozza" : "in_attesa";
+      const payload = {
+        ...data,
+        status: statusToUse,
+        // Normalizza i campi data: vuoto -> undefined/null per coerenza con lo schema server
+        dataRichiesta: data.dataRichiesta && data.dataRichiesta.trim() !== "" ? data.dataRichiesta : undefined,
+        dataSopralluogo: data.dataSopralluogo && data.dataSopralluogo.trim() !== "" ? data.dataSopralluogo : null,
+      };
+      const res = await apiRequest("POST", "/api/perizie", payload);
+      const created = await res.json();
+      return created;
     },
-    onSuccess: () => {
+    onSuccess: async (createdPerizia: any) => {
+      // After creation, upload selected documents if any
+      const uploads: Promise<any>[] = [];
+      const selectedDocs = form.getValues("documentazione") || [];
+      for (const tipo of selectedDocs) {
+        const files = uploadedDocs[tipo] || [];
+        if (files.length === 0) continue;
+        const payloadFiles = await Promise.all(
+          files.map(async (f) => ({
+            fileName: f.name,
+            contentType: f.type || "application/octet-stream",
+            base64: await toBase64(f),
+          }))
+        );
+        uploads.push(
+          apiRequest("POST", `/api/perizie/${createdPerizia.id}/allegati`, {
+            tipo,
+            files: payloadFiles,
+          })
+        );
+      }
+
+      let uploadFailed = false;
+      if (uploads.length > 0) {
+        try {
+          await Promise.all(uploads);
+        } catch (e) {
+          uploadFailed = true;
+          console.error("Upload allegati fallito", e);
+        }
+      }
+
       queryClient.invalidateQueries({ queryKey: ["/api/perizie"] });
       toast({
         title: saveMode === "draft" ? "Bozza salvata" : "Perizia creata",
-        description: saveMode === "draft" 
-          ? "La perizia è stata salvata come bozza" 
-          : "La perizia è stata creata con successo",
+        description:
+          saveMode === "draft"
+            ? "La perizia è stata salvata come bozza"
+            : uploadFailed
+            ? "Perizia creata. Attenzione: alcuni allegati non sono stati caricati"
+            : "La perizia è stata creata con successo",
       });
       onOpenChange(false);
       form.reset();
+      setUploadedDocs({});
     },
     onError: () => {
       toast({
@@ -119,28 +205,32 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
 
   const documentOptions = {
     desk_new_business: [
-      { value: "dichiarazione_conformita", label: "Dichiarazione di Conformità" },
-      { value: "conferma_ordine", label: "Conferma Ordine" },
       { value: "offerta", label: "Offerta" },
+      { value: "conferma_ordine", label: "Conferma Ordine" },
+      { value: "ddc", label: "DDC" },
+      { value: "varie", label: "Varie" },
     ],
     desk_remarketing: [
-      { value: "dichiarazione_conformita", label: "Dichiarazione di Conformità" },
       { value: "fattura", label: "Fattura" },
-      { value: "ddt", label: "DDT" },
+      { value: "ddc", label: "DDC" },
+      { value: "varie", label: "Varie" },
     ],
     full: [
-      { value: "dichiarazione_conformita", label: "Dichiarazione di Conformità" },
-      { value: "conferma_ordine", label: "Conferma Ordine" },
       { value: "offerta", label: "Offerta" },
-      { value: "fattura", label: "Fattura" },
+      { value: "conferma_ordine", label: "Conferma Ordine" },
+      { value: "ddc", label: "DDC" },
+      { value: "manuale", label: "Manuale" },
       { value: "ddt", label: "DDT" },
+      { value: "varie", label: "Varie" },
     ],
   };
 
-  const availableDocs = tipo === "full" 
-    ? documentOptions.full 
-    : categoria === "new_business" 
-      ? documentOptions.desk_new_business 
+  const availableDocs = tipo === "full"
+    ? (categoria === "remarketing"
+        ? [...documentOptions.full, { value: "fattura", label: "Fattura" }]
+        : documentOptions.full)
+    : categoria === "new_business"
+      ? documentOptions.desk_new_business
       : documentOptions.desk_remarketing;
 
   return (
@@ -156,9 +246,11 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
             <Tabs defaultValue="general" className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
+              <TabsList className={`grid w-full ${isLeasing ? "grid-cols-2" : "grid-cols-3"}`}>
                 <TabsTrigger value="general">Generale</TabsTrigger>
-                <TabsTrigger value="asset">Dettagli Asset</TabsTrigger>
+                {!isLeasing && (
+                  <TabsTrigger value="asset">Dettagli Asset</TabsTrigger>
+                )}
                 <TabsTrigger value="documentation">Documentazione</TabsTrigger>
               </TabsList>
 
@@ -310,7 +402,6 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
                       </FormItem>
                     )}
                   />
-
                   <FormField
                     control={form.control}
                     name="fornitore"
@@ -319,6 +410,25 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
                         <FormLabel>Fornitore</FormLabel>
                         <FormControl>
                           <Input placeholder="Nunzio Srl" {...field} data-testid="input-fornitore" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="note"
+                    render={({ field }) => (
+                      <FormItem className="col-span-2">
+                        <FormLabel>Note</FormLabel>
+                        <FormControl>
+                          <Textarea 
+                            placeholder="La pratica è urgente, contattare Mario Rossi al numero 981-887788" 
+                            className="min-h-24" 
+                            {...field} 
+                            data-testid="textarea-note"
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -543,25 +653,6 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
                     )}
                   />
                 </div>
-
-                <FormField
-                  control={form.control}
-                  name="note"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Note</FormLabel>
-                      <FormControl>
-                        <Textarea 
-                          placeholder="La pratica è urgente, contattare Mario Rossi al numero 981-887788" 
-                          className="min-h-24" 
-                          {...field} 
-                          data-testid="textarea-note"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
               </TabsContent>
 
               <TabsContent value="documentation" className="space-y-4 mt-6">
@@ -570,35 +661,65 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
                   name="documentazione"
                   render={() => (
                     <FormItem>
-                      <FormLabel className="text-base">Documenti Richiesti</FormLabel>
+                      <FormLabel className="text-base">Documenti</FormLabel>
                       <div className="space-y-3 mt-4">
                         {availableDocs.map((doc) => (
-                          <FormField
-                            key={doc.value}
-                            control={form.control}
-                            name="documentazione"
-                            render={({ field }) => (
-                              <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                                <FormControl>
-                                  <Checkbox
-                                    checked={field.value?.includes(doc.value)}
-                                    onCheckedChange={(checked) => {
-                                      const value = field.value || [];
-                                      field.onChange(
-                                        checked
+                          <div key={doc.value} className="space-y-2">
+                            <FormField
+                              control={form.control}
+                              name="documentazione"
+                              render={({ field }) => (
+                                <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                                  <FormControl>
+                                    <Checkbox
+                                      checked={field.value?.includes(doc.value)}
+                                      onCheckedChange={(checked) => {
+                                        const value = field.value || [];
+                                        const next = checked
                                           ? [...value, doc.value]
-                                          : value.filter((v) => v !== doc.value)
-                                      );
-                                    }}
-                                    data-testid={`checkbox-${doc.value}`}
-                                  />
-                                </FormControl>
-                                <FormLabel className="font-normal text-sm cursor-pointer">
-                                  {doc.label}
-                                </FormLabel>
-                              </FormItem>
+                                          : value.filter((v) => v !== doc.value);
+                                        field.onChange(next);
+                                        // Clear uploaded files if unchecked
+                                        if (!checked) {
+                                          setUploadedDocs((prev) => {
+                                            const copy = { ...prev };
+                                            delete copy[doc.value];
+                                            return copy;
+                                          });
+                                        }
+                                      }}
+                                      data-testid={`checkbox-${doc.value}`}
+                                    />
+                                  </FormControl>
+                                  <FormLabel className="font-normal text-sm cursor-pointer">
+                                    {doc.label}
+                                  </FormLabel>
+                                </FormItem>
+                              )}
+                            />
+
+                            {/* File input - shown when selected */}
+                            {(form.getValues("documentazione") || []).includes(doc.value) && (
+                              <div className="pl-8">
+                                <Input
+                                  type="file"
+                                  multiple
+                                  accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xlsx,.csv"
+                                  onChange={(e) => {
+                                    const files = Array.from(e.target.files || []);
+                                    setUploadedDocs((prev) => ({
+                                      ...prev,
+                                      [doc.value]: files,
+                                    }));
+                                  }}
+                                  data-testid={`fileinput-${doc.value}`}
+                                />
+                                <p className="text-muted-foreground text-xs mt-1">
+                                  Carica file per {doc.label} (PDF, immagini, documenti)
+                                </p>
+                              </div>
                             )}
-                          />
+                          </div>
                         ))}
                       </div>
                     </FormItem>
@@ -618,9 +739,13 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
                 Annulla
               </Button>
               <Button
-                type="submit"
+                type="button"
                 variant="secondary"
-                onClick={() => setSaveMode("draft")}
+                onClick={() => {
+                  actionRef.current = "draft";
+                  setSaveMode("draft");
+                  form.handleSubmit(handleSubmit)();
+                }}
                 disabled={createPeriziaMutation.isPending}
                 data-testid="button-save-draft"
               >
@@ -633,7 +758,10 @@ export function NewPeriziaDialog({ open, onOpenChange }: NewPeriziaDialogProps) 
               </Button>
               <Button
                 type="submit"
-                onClick={() => setSaveMode("submit")}
+                onClick={() => {
+                  actionRef.current = "submit";
+                  setSaveMode("submit");
+                }}
                 disabled={createPeriziaMutation.isPending}
                 data-testid="button-submit-perizia"
               >

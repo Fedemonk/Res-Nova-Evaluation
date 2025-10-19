@@ -19,7 +19,7 @@ export function generatePeriziaPDF(perizia: Perizia): typeof PDFDocument {
   addKeyValue(doc, 'Contratto:', perizia.contratto);
   addKeyValue(doc, 'Società:', perizia.societa);
   addKeyValue(doc, 'Richiedente:', perizia.richiedente);
-  addKeyValue(doc, 'Data Richiesta:', perizia.dataRichiesta ? new Date(perizia.dataRichiesta).toLocaleDateString('it-IT') : 'N/A');
+  addKeyValue(doc, 'Data Richiesta:', safeLocaleDate(perizia.dataRichiesta));
   addKeyValue(doc, 'Tipo Perizia:', perizia.tipo.toUpperCase());
   addKeyValue(doc, 'Categoria:', perizia.categoria === 'new_business' ? 'New Business' : 'Remarketing');
   addKeyValue(doc, 'Status:', perizia.status.replace('_', ' ').toUpperCase());
@@ -91,7 +91,7 @@ export function generatePeriziaPDF(perizia: Perizia): typeof PDFDocument {
     if (perizia.prezzoCongruo) addKeyValue(doc, 'Prezzo Congruo:', `€ ${perizia.prezzoCongruo}`);
     if (perizia.valoreCommerciante) addKeyValue(doc, 'Valore Commerciante:', `€ ${perizia.valoreCommerciante}`);
     if (perizia.valoreUtilizzatore) addKeyValue(doc, 'Valore Utilizzatore:', `€ ${perizia.valoreUtilizzatore}`);
-    if (perizia.classificazione) addKeyValue(doc, 'Classificazione:', `${perizia.classificazione}/10`);
+    if (perizia.classificazione) addKeyValue(doc, 'Score operazione:', `${perizia.classificazione}/10`);
     if (perizia.impattoAmbientale) addKeyValue(doc, 'Impatto Ambientale:', perizia.impattoAmbientale);
     doc.moveDown(1.5);
   }
@@ -122,7 +122,7 @@ export function generatePeriziaPDF(perizia: Perizia): typeof PDFDocument {
     doc.fontSize(16).fillColor('#1a2b4a').text('DATI SOPRALLUOGO', { underline: true });
     doc.moveDown(0.5);
     doc.fontSize(10).fillColor('#000');
-    if (perizia.dataSopralluogo) addKeyValue(doc, 'Data Sopralluogo:', new Date(perizia.dataSopralluogo).toLocaleDateString('it-IT'));
+    if (perizia.dataSopralluogo) addKeyValue(doc, 'Data Sopralluogo:', safeLocaleDate(perizia.dataSopralluogo));
     if (perizia.societaSopralluogo) addKeyValue(doc, 'Società:', perizia.societaSopralluogo);
     if (perizia.indirizzoSopralluogo) addKeyValue(doc, 'Indirizzo:', perizia.indirizzoSopralluogo);
     if (perizia.referenteSopralluogo) addKeyValue(doc, 'Referente:', perizia.referenteSopralluogo);
@@ -142,6 +142,13 @@ export function generatePeriziaPDF(perizia: Perizia): typeof PDFDocument {
   );
 
   return doc;
+}
+
+// Helper: format a date value safely for 'it-IT' locale
+function safeLocaleDate(value: unknown): string {
+  if (!value) return 'N/A';
+  const d = new Date(value as any);
+  return isNaN(d.getTime()) ? 'N/A' : d.toLocaleDateString('it-IT');
 }
 
 function addKeyValue(doc: typeof PDFDocument, key: string, value: string | number) {

@@ -24,8 +24,8 @@ export default function AuthPage() {
     setUserType(type);
     if (type) {
       setFormData({
-        username: type === 'perito' ? 'admin' : 'client',
-        password: type === 'perito' ? 'admin' : 'client',
+        username: type === 'perito' ? 'perito' : 'leasing',
+        password: 'demo',
       });
     }
   };
@@ -159,7 +159,7 @@ export default function AuthPage() {
               <Input
                 id="username"
                 type="text"
-                placeholder="admin"
+                placeholder="perito / leasing"
                 value={formData.username}
                 onChange={(e) =>
                   setFormData({ ...formData, username: e.target.value })
@@ -177,7 +177,7 @@ export default function AuthPage() {
               <Input
                 id="password"
                 type="password"
-                placeholder="••••••••"
+                placeholder="demo"
                 value={formData.password}
                 onChange={(e) =>
                   setFormData({ ...formData, password: e.target.value })

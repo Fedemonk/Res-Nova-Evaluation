@@ -15,7 +15,9 @@ import {
   Edit,
   MoreVertical,
   MessageSquare,
-  Save
+  Save,
+  Trash,
+  Send
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -26,9 +28,11 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
-import { it } from "date-fns/locale";
+// remove: import { format } from "date-fns";
+// remove: import { it } from "date-fns/locale";
 import { ChatDialog } from "./chat-dialog";
+import { EditDraftPeriziaDialog } from "./edit-draft-perizia-dialog";
+import { safeFormatDate } from "@/lib/date";
 
 type PeriziaTileProps = {
   perizia: Perizia;
@@ -41,7 +45,29 @@ export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [note, setNote] = useState(perizia.note || "");
   const [isEditingNote, setIsEditingNote] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
+  // Helper per calcolare le iniziali da un nome/società
+  const getInitials = (name: string) =>
+    name
+      ? name
+          .split(" ")
+          .filter(Boolean)
+          .map((n) => n[0])
+          .join("")
+          .toUpperCase()
+          .slice(0, 2)
+      : "";
+  
+  // Se l'utente è perito, l'altra parte è l'ente leasing: usa societa/richiedente.
+  // Se l'utente è leasing, l'altra parte è il perito: usa "PE" come iniziali generiche.
+  const otherInitials = isPerito
+    ? getInitials(perizia.societa || perizia.richiedente || "Ente Leasing")
+    : "PE";
+
+  const otherName = isPerito
+    ? (perizia.societa || perizia.richiedente || "Ente Leasing")
+    : "Perito";
   const updateStatusMutation = useMutation({
     mutationFn: async (newStatus: string) => {
       await apiRequest("PATCH", `/api/perizie/${perizia.id}/status`, { status: newStatus });
@@ -59,6 +85,19 @@ export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps
         description: "Impossibile aggiornare lo stato della perizia",
         variant: "destructive",
       });
+    },
+  });
+
+  const deletePeriziaMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", `/api/perizie/${perizia.id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/perizie"] });
+      toast({ title: "Bozza eliminata", description: "La bozza è stata eliminata" });
+    },
+    onError: () => {
+      toast({ title: "Errore", description: "Impossibile eliminare la bozza", variant: "destructive" });
     },
   });
 
@@ -174,9 +213,11 @@ export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {isPerito && (
-                <DropdownMenuItem data-testid="menu-view">
-                  <FileText className="h-4 w-4 mr-2" />
-                  Visualizza Dettagli
+                <DropdownMenuItem asChild data-testid="menu-view">
+                  <Link href={`/perizie/${perizia.id}`} className="flex items-center">
+                    <FileText className="h-4 w-4 mr-2" />
+                    Visualizza Dettagli
+                  </Link>
                 </DropdownMenuItem>
               )}
               {perizia.status === "in_lavorazione" && (
@@ -211,7 +252,10 @@ export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps
         <div className="flex items-center gap-2 text-muted-foreground">
           <Calendar className="h-4 w-4" />
           <span data-testid="text-data">
-            {format(new Date(perizia.dataRichiesta), "dd MMM yyyy", { locale: it })}
+            {(() => {
+              const rawDate = perizia.dataRichiesta ?? perizia.createdAt;
+              return safeFormatDate(rawDate, "-");
+            })()}
           </span>
         </div>
         {perizia.importo && (
@@ -315,6 +359,59 @@ export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps
             <ArrowRight className="h-4 w-4 ml-2" />
           </Button>
         )}
+
+        {isPerito && perizia.status === "completata" && (
+          <Button
+            onClick={() => updateStatusMutation.mutate("in_lavorazione")}
+            disabled={updateStatusMutation.isPending}
+            className="w-full hover-elevate active-elevate-2"
+            size="sm"
+            data-testid="button-reopen-work"
+          >
+            Rimetti in lavorazione
+          </Button>
+        )}
+        
+        {!isPerito && perizia.status === "bozza" && (
+          <>
+            <Button
+              onClick={() => setIsEditOpen(true)}
+              variant="outline"
+              disabled={deletePeriziaMutation.isPending || updateStatusMutation.isPending}
+              className="w-full hover-elevate active-elevate-2"
+              size="sm"
+              data-testid="button-edit-draft"
+            >
+              <Edit className="h-4 w-4 mr-2" />
+              Modifica Bozza
+            </Button>
+            <Button
+              onClick={() => {
+                if (window.confirm("Confermi l'eliminazione della bozza?")) {
+                  deletePeriziaMutation.mutate();
+                }
+              }}
+              variant="outline"
+              disabled={deletePeriziaMutation.isPending || updateStatusMutation.isPending}
+              className="w-full hover-elevate active-elevate-2"
+              size="sm"
+              data-testid="button-delete-draft"
+            >
+              <Trash className="h-4 w-4 mr-2" />
+              Elimina Bozza
+            </Button>
+            <Button
+              onClick={() => updateStatusMutation.mutate("in_attesa")}
+              disabled={updateStatusMutation.isPending}
+              className="w-full hover-elevate active-elevate-2"
+              size="sm"
+              data-testid="button-submit-draft"
+            >
+              Invia Richiesta
+              <Send className="h-4 w-4 ml-2" />
+            </Button>
+          </>
+        )}
       </div>
 
       {!isPerito && perizia.status === "completata" && (
@@ -331,11 +428,18 @@ export function PeriziaTile({ perizia, isPerito, currentUser }: PeriziaTileProps
       )}
 
       <ChatDialog
-        periziaId={perizia.id}
-        open={isChatOpen}
-        onOpenChange={setIsChatOpen}
-        currentUser={currentUser}
-      />
+         periziaId={perizia.id}
+         open={isChatOpen}
+         onOpenChange={setIsChatOpen}
+         currentUser={currentUser}
+         otherInitials={otherInitials}
+         otherName={otherName}
+       />
+
+      {/* Edit Draft Dialog */}
+      {!isPerito && (
+        <EditDraftPeriziaDialog perizia={perizia} open={isEditOpen} onOpenChange={setIsEditOpen} />
+      )}
     </Card>
   );
 }

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { useState } from "react";
 import {
   Form,
   FormControl,
@@ -22,6 +23,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Save, ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { safeFormatDate, safeToDateInputValue } from "@/lib/date";
 
 // Schema per modifica perizia in lavorazione
 const periziaDetailSchema = z.object({
@@ -80,6 +82,141 @@ export default function PeriziaDetailPage() {
   const { user } = useAuth();
   const { toast } = useToast();
 
+  // Upload UI local state
+  const [selectedDocType, setSelectedDocType] = useState<string>("");
+  const [customDocType, setCustomDocType] = useState<string>("");
+  const [docFiles, setDocFiles] = useState<File[]>([]);
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+
+  const toBase64 = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = reader.result as string;
+        const base64 = result.split(",")[1] || result;
+        resolve(base64);
+      };
+      reader.onerror = (err) => reject(err);
+      reader.readAsDataURL(file);
+    });
+
+  const uploadDocsMutation = useMutation({
+    mutationFn: async () => {
+      if (!id) throw new Error("Perizia ID mancante");
+      const tipo = (selectedDocType === "altro" ? customDocType.trim() : selectedDocType).trim();
+      if (!tipo) {
+        toast({ title: "Tipo documento mancante", description: "Seleziona o inserisci il tipo", variant: "destructive" });
+        throw new Error("Tipo documento mancante");
+      }
+      if (docFiles.length === 0) {
+        toast({ title: "Nessun file", description: "Seleziona almeno un file da caricare", variant: "destructive" });
+        throw new Error("Nessun file");
+      }
+      const payloadFiles = await Promise.all(
+        docFiles.map(async (f) => ({
+          fileName: f.name,
+          contentType: f.type || "application/octet-stream",
+          base64: await toBase64(f),
+        }))
+      );
+      const res = await apiRequest("POST", `/api/perizie/${id}/allegati`, { tipo, files: payloadFiles });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || "Errore upload documenti");
+      }
+      return res.json();
+    },
+    onSuccess: (_data) => {
+      const tipo = selectedDocType === "altro" ? customDocType.trim() : selectedDocType;
+      toast({ title: "Allegati caricati", description: `Caricati ${docFiles.length} file per "${tipo}"` });
+      setDocFiles([]);
+      setCustomDocType("");
+      queryClient.invalidateQueries({ queryKey: ["/api/perizie", id] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Errore", description: error?.message || "Impossibile caricare i documenti", variant: "destructive" });
+    },
+  });
+
+  const uploadPhotosMutation = useMutation({
+    mutationFn: async () => {
+      if (!id) throw new Error("Perizia ID mancante");
+      if (photoFiles.length === 0) {
+        toast({ title: "Nessun file", description: "Seleziona almeno una foto", variant: "destructive" });
+        throw new Error("Nessun file foto");
+      }
+      const payloadFiles = await Promise.all(
+        photoFiles.map(async (f) => ({
+          fileName: f.name,
+          contentType: f.type || "image/jpeg",
+          base64: await toBase64(f),
+        }))
+      );
+      const res = await apiRequest("POST", `/api/perizie/${id}/allegati`, { tipo: "foto", files: payloadFiles });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || "Errore upload foto");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Foto caricate", description: `Caricate ${photoFiles.length} foto` });
+      setPhotoFiles([]);
+      queryClient.invalidateQueries({ queryKey: ["/api/perizie", id] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Errore", description: error?.message || "Impossibile caricare le foto", variant: "destructive" });
+    },
+  });
+
+  // Download ZIP degli allegati (client-side via JSZip CDN)
+  const ensureJSZip = async () => {
+    const w: any = window as any;
+    if (w.JSZip) return w.JSZip;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+      script.onload = () => resolve(null);
+      script.onerror = () => reject(new Error("Impossibile caricare JSZip"));
+      document.head.appendChild(script);
+    });
+    return (window as any).JSZip;
+  };
+
+  const downloadZipAllegati = async () => {
+    try {
+      const allegati: Record<string, { fileName: string; contentType: string; base64: string; uploadedAt?: string }[]> = (perizia as any)?.allegati || {};
+      const keys = Object.keys(allegati || {});
+      if (keys.length === 0) {
+        toast({ title: "Nessun allegato", description: "Non ci sono documenti da scaricare", variant: "destructive" });
+        return;
+      }
+      const JSZip = await ensureJSZip();
+      const zip = new JSZip();
+      const root = zip.folder("allegati");
+      for (const tipo of keys) {
+        const files = allegati[tipo] || [];
+        for (const f of files) {
+          const safeName = (f.fileName || `${tipo}-${Date.now()}`).replace(/[^a-zA-Z0-9._-]/g, "_");
+          root.file(`${tipo}__${safeName}`, f.base64, { base64: true });
+        }
+      }
+      const blob = await zip.generateAsync({ type: "blob" });
+      const safe = `allegati_${((perizia as any)?.contratto || (perizia as any)?.id || id).replace(/[^a-zA-Z0-9_-]/g, "_")}.zip`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = safe;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error(e);
+      toast({ title: "Errore", description: "Impossibile generare lo ZIP", variant: "destructive" });
+    }
+  };
+
   // Redirect se non perito
   if (user?.role !== "perito") {
     navigate("/");
@@ -123,13 +260,19 @@ export default function PeriziaDetailPage() {
       ddcRegolare: perizia.ddcRegolare as "SI" | "NO" | "NON PERTINENTE" | undefined,
       depreciazioneUtilizzatore: perizia.depreciazioneUtilizzatore ? JSON.stringify(perizia.depreciazioneUtilizzatore) : "",
       depreciazioneCommerciante: perizia.depreciazioneCommerciante ? JSON.stringify(perizia.depreciazioneCommerciante) : "",
-      dataSopralluogo: perizia.dataSopralluogo ? new Date(perizia.dataSopralluogo).toISOString().split('T')[0] : "",
+      dataSopralluogo: safeToDateInputValue(perizia.dataSopralluogo),
       societaSopralluogo: perizia.societaSopralluogo || "",
       indirizzoSopralluogo: perizia.indirizzoSopralluogo || "",
       referenteSopralluogo: perizia.referenteSopralluogo || "",
       descrizioneSopralluogo: perizia.descrizioneSopralluogo || "",
     } : undefined,
   });
+
+  // Display dinamico dello Score operazione nella Sintesi
+  const scoreOperazioneDisplay = (function(){
+    const v = form.watch("classificazione");
+    return v && v !== "" ? Number(v) : perizia?.classificazione;
+  })();
 
   const updatePeriziaMutation = useMutation({
     mutationFn: async (data: PeriziaDetailValues) => {
@@ -199,18 +342,21 @@ export default function PeriziaDetailPage() {
             <Badge>{perizia.tipo.toUpperCase()}</Badge>
             <Badge>{perizia.categoria === "new_business" ? "New Business" : "Remarketing"}</Badge>
             <Badge variant="outline">{perizia.societa}</Badge>
+            {typeof perizia.classificazione === "number" && (
+              <Badge variant="outline">Score operazione: {perizia.classificazione}/10</Badge>
+            )}
           </div>
           <div className="flex items-center gap-4 text-sm text-muted-foreground">
             {perizia.dataAccettazione && (
               <div className="flex items-center gap-1">
                 <span className="font-medium">Data Accettazione:</span>
-                <span>{new Date(perizia.dataAccettazione).toLocaleDateString("it-IT")}</span>
+                <span>{safeFormatDate(perizia.dataAccettazione)}</span>
               </div>
             )}
             {perizia.dataConclusione && (
               <div className="flex items-center gap-1">
                 <span className="font-medium">Data Conclusione:</span>
-                <span>{new Date(perizia.dataConclusione).toLocaleDateString("it-IT")}</span>
+                <span>{safeFormatDate(perizia.dataConclusione)}</span>
               </div>
             )}
           </div>
@@ -326,6 +472,19 @@ export default function PeriziaDetailPage() {
               <CardTitle>Sintesi</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="classificazione"
+                render={({ field }) => (
+                  <FormItem className="col-span-2">
+                    <FormLabel>Score operazione</FormLabel>
+                    <FormControl>
+                      <Input type="number" min="1" max="10" placeholder="9" {...field} data-testid="input-classificazione" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="tipologia"
@@ -457,129 +616,94 @@ export default function PeriziaDetailPage() {
           </Card>
 
           {/* Note in Evidenza */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Note in Evidenza</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="prezzoCongruo"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Prezzo Congruo (€)</FormLabel>
-                    <FormControl>
-                      <Input type="number" step="0.01" placeholder="125000.00" {...field} data-testid="input-prezzo-congruo" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+          {perizia.tipo !== "full" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Note in Evidenza</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="prezzoCongruo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Prezzo Congruo (€)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="125000.00" {...field} data-testid="input-prezzo-congruo" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <FormField
-                control={form.control}
-                name="dichiarazioneRegolare"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Dichiarazione Regolare</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Inserisci se la dichiarazione è regolare" {...field} data-testid="input-dichiarazione-regolare" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <FormField
+                  control={form.control}
+                  name="dichiarazioneRegolare"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Dichiarazione Regolare</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Inserisci se la dichiarazione è regolare" {...field} data-testid="input-dichiarazione-regolare" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-              <FormField
-                control={form.control}
-                name="beneAssemblatoCostruttoreNonConosciuto"
-                render={({ field }) => (
-                  <FormItem className="col-span-2">
-                    <FormLabel>Bene Assemblato da Costruttore Non Conosciuto</FormLabel>
-                    <FormControl>
-                      <Textarea 
-                        placeholder="Dettagli sul bene assemblato da costruttore non conosciuto"
-                        rows={2}
-                        {...field} 
-                        data-testid="input-bene-assemblato"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </CardContent>
-          </Card>
-
-          {/* Valutazioni */}
+                <FormField
+                  control={form.control}
+                  name="beneAssemblatoCostruttoreNonConosciuto"
+                  render={({ field }) => (
+                    <FormItem className="col-span-2">
+                      <FormLabel>Bene Assemblato da Costruttore Non Conosciuto</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          placeholder="Dettagli sul bene assemblato da costruttore non conosciuto"
+                          rows={2}
+                          {...field} 
+                          data-testid="input-bene-assemblato"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+           )}
+  
+           {/* Valutazioni */}
           <Card>
             <CardHeader>
               <CardTitle>Valutazioni</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="valoreCongruo"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Valore Congruo</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Seleziona" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="congruo">Congruo</SelectItem>
-                        <SelectItem value="non_congruo">Non Congruo</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {perizia?.categoria !== "remarketing" && (
+                <FormField
+                  control={form.control}
+                  name="valoreCongruo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Valore Congruo</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Seleziona" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="congruo">Congruo</SelectItem>
+                          <SelectItem value="non_congruo">Non Congruo</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
-              <FormField
-                control={form.control}
-                name="valoreCommerciante"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Valore Commerciante (€)</FormLabel>
-                    <FormControl>
-                      <Input type="number" step="0.01" placeholder="75000.00" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
 
-              <FormField
-                control={form.control}
-                name="valoreUtilizzatore"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Valore Utilizzatore (€)</FormLabel>
-                    <FormControl>
-                      <Input type="number" step="0.01" placeholder="90000.00" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
 
-              <FormField
-                control={form.control}
-                name="classificazione"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Classificazione (1-10)</FormLabel>
-                    <FormControl>
-                      <Input type="number" min="1" max="10" placeholder="9" {...field} data-testid="input-classificazione" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
 
               <FormField
                 control={form.control}
@@ -645,7 +769,7 @@ export default function PeriziaDetailPage() {
 
                   return (
                     <FormItem>
-                      <FormLabel className="text-base font-semibold">Valore di vendita a utilizzatore finale</FormLabel>
+                      <FormLabel className="text-base font-semibold">Deprezzamento per utilizzatore finale (%)</FormLabel>
                       <FormControl>
                         <div className="overflow-hidden rounded-lg border border-border">
                           <table className="w-full">
@@ -663,6 +787,9 @@ export default function PeriziaDetailPage() {
                                 <td className="border-r border-border p-2">
                                   <Input
                                     type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
                                     placeholder="14"
                                     className="text-center border-0 focus-visible:ring-1"
                                     value={values.anno1}
@@ -672,6 +799,9 @@ export default function PeriziaDetailPage() {
                                 <td className="border-r border-border p-2">
                                   <Input
                                     type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
                                     placeholder="9"
                                     className="text-center border-0 focus-visible:ring-1"
                                     value={values.anno2}
@@ -681,6 +811,9 @@ export default function PeriziaDetailPage() {
                                 <td className="border-r border-border p-2">
                                   <Input
                                     type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
                                     placeholder="6"
                                     className="text-center border-0 focus-visible:ring-1"
                                     value={values.anno3}
@@ -690,6 +823,9 @@ export default function PeriziaDetailPage() {
                                 <td className="border-r border-border p-2">
                                   <Input
                                     type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
                                     placeholder="5"
                                     className="text-center border-0 focus-visible:ring-1"
                                     value={values.anno4}
@@ -699,6 +835,9 @@ export default function PeriziaDetailPage() {
                                 <td className="p-2">
                                   <Input
                                     type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
                                     placeholder="5"
                                     className="text-center border-0 focus-visible:ring-1"
                                     value={values.anno5}
@@ -749,7 +888,7 @@ export default function PeriziaDetailPage() {
 
                   return (
                     <FormItem>
-                      <FormLabel className="text-base font-semibold">Valore di vendita a commercianti</FormLabel>
+                      <FormLabel className="text-base font-semibold">Deprezzamento per commercianti (%)</FormLabel>
                       <FormControl>
                         <div className="overflow-hidden rounded-lg border border-border">
                           <table className="w-full">
@@ -906,70 +1045,169 @@ export default function PeriziaDetailPage() {
             </Card>
           )}
 
-          {/* Note da Attenzionare - In chiusura */}
+          {/* Documenti allegati - per tutte le perizie */}
           <Card>
             <CardHeader>
-              <CardTitle>Note da Attenzionare</CardTitle>
+              <CardTitle>Documenti allegati</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <FormField
-                control={form.control}
-                name="statoConformita"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Stato Conformità</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-stato-conformita">
-                          <SelectValue placeholder="Seleziona stato conformità" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="conforme">
-                          <div className="flex items-center gap-2">
-                            <span>✅</span>
-                            <span>Conforme</span>
-                          </div>
-                        </SelectItem>
-                        <SelectItem value="non_conforme_lieve">
-                          <div className="flex items-center gap-2">
-                            <span className="text-yellow-500">⚠</span>
-                            <span>Non Conforme Lieve</span>
-                          </div>
-                        </SelectItem>
-                        <SelectItem value="non_conforme_grave">
-                          <div className="flex items-center gap-2">
-                            <span className="text-red-500">✖</span>
-                            <span>Non Conforme Grave</span>
-                          </div>
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="noteAttenzionare"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Note</FormLabel>
+              {/* Helper to base64 */}
+              {/* Defined inline to avoid imports; used by upload mutations */}
+              {/* eslint-disable-next-line @typescript-eslint/no-unused-vars */}
+              {(() => {
+                return null;
+              })()}
+              {/* Doc type selection and file input */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <FormLabel>Tipo documento</FormLabel>
+                  <Select
+                    onValueChange={(val) => setSelectedDocType(val)}
+                    value={selectedDocType}
+                  >
                     <FormControl>
-                      <Textarea 
-                        placeholder="Niente di specifico da rilevare"
-                        rows={4}
-                        {...field}
-                        data-testid="input-note-attenzionare"
-                      />
+                      <SelectTrigger>
+                        <SelectValue placeholder="Seleziona tipo" />
+                      </SelectTrigger>
                     </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                    <SelectContent>
+                      <SelectItem value="offerta">Offerta</SelectItem>
+                      <SelectItem value="conferma_ordine">Conferma Ordine</SelectItem>
+                      <SelectItem value="ddc">DDC</SelectItem>
+                      <SelectItem value="manuale">Manuale</SelectItem>
+                      <SelectItem value="ddt">DDT</SelectItem>
+                      <SelectItem value="fattura">Fattura</SelectItem>
+                      <SelectItem value="varie">Varie</SelectItem>
+                      <SelectItem value="altro">Altro…</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {selectedDocType === "altro" && (
+                    <div className="mt-2">
+                      <Input
+                        placeholder="Inserisci tipo personalizzato"
+                        value={customDocType}
+                        onChange={(e) => setCustomDocType(e.target.value)}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <FormLabel>File</FormLabel>
+                  <Input
+                    type="file"
+                    multiple
+                    accept="*/*"
+                    onChange={(e) => setDocFiles(Array.from(e.target.files || []))}
+                  />
+                  <p className="text-muted-foreground text-xs mt-1">
+                    Accetta qualsiasi tipo di file (PDF, immagini, documenti, fogli di calcolo, ecc.)
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  disabled={uploadDocsMutation.isPending || docFiles.length === 0}
+                  onClick={() => uploadDocsMutation.mutate()}
+                >
+                  {uploadDocsMutation.isPending && (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  )}
+                  Carica documenti
+                </Button>
+              </div>
+              <div className="flex justify-between">
+                <Button type="button" variant="secondary" onClick={downloadZipAllegati}>
+                  Scarica pacchetto ZIP
+                </Button>
+                {/* spacer to keep layout aligned */}
+                <div className="flex-1" />
+              </div>
             </CardContent>
           </Card>
+
+          {/* Foto - solo per FULL */}
+          {perizia.tipo === "full" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Foto</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <FormLabel>Seleziona foto</FormLabel>
+                  <Input
+                    type="file"
+                    multiple
+                    accept=".png,.jpg,.jpeg,.heic"
+                    onChange={(e) => setPhotoFiles(Array.from(e.target.files || []))}
+                  />
+                  <p className="text-muted-foreground text-xs mt-1">
+                    Formati consigliati: JPG, PNG, JPEG, HEIC
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    disabled={uploadPhotosMutation.isPending || photoFiles.length === 0}
+                    onClick={() => uploadPhotosMutation.mutate()}
+                  >
+                    {uploadPhotosMutation.isPending && (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    )}
+                    Carica foto
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Note da Attenzionare - In chiusura (non visibile per FULL) */}
+          {perizia.tipo !== "full" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Note da Attenzionare</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="statoConformita"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Stato Conformità</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-stato-conformita">
+                            <SelectValue placeholder="Seleziona stato conformità" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="conforme">
+                            <div className="flex items-center gap-2">
+                              <span>✅</span>
+                              <span>Conforme</span>
+                            </div>
+                          </SelectItem>
+                          <SelectItem value="non_conforme_lieve">
+                            <div className="flex items-center gap-2">
+                              <span className="text-yellow-500">⚠</span>
+                              <span>Da completare</span>
+                            </div>
+                          </SelectItem>
+                          <SelectItem value="non_conforme_grave">
+                            <div className="flex items-center gap-2">
+                              <span className="text-red-500">✖</span>
+                              <span>Non conforme</span>
+                            </div>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+          )}
 
           <div className="flex justify-end gap-4">
             <Button
@@ -995,3 +1233,5 @@ export default function PeriziaDetailPage() {
     </div>
   );
 }
+
+// Date helpers centralizzati: usa quelli da '@/lib/date' per evitare RangeError.

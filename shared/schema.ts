@@ -10,13 +10,13 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   role: text("role").notNull().default("leasing"), // 'perito' (azienda che evade) or 'leasing' (ente leasing)
   fullName: text("full_name"),
+  societa: text("societa"), // Azienda/ente di appartenenza per utenti leasing
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-  role: true,
-  fullName: true,
+export const insertUserSchema = createInsertSchema(users, {
+  password: z.string().min(6),
+  role: z.enum(["admin", "valutatore", "leasing"]).default("valutatore"),
+  societa: z.string().optional(),
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -95,6 +95,9 @@ export const perizie = pgTable("perizie", {
   documentazione: jsonb("documentazione"), // ['dichiarazione_conformita', 'conferma_ordine', 'offerta']
   note: text("note"),
   
+  // Attachments (uploaded files per document type)
+  allegati: jsonb("allegati"), // { ddc: [{fileName, contentType, base64}], fattura: [...], ... }
+  
   // Metadata
   createdBy: varchar("created_by").references(() => users.id),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -133,11 +136,42 @@ export const insertPeriziaSchema = createInsertSchema(perizie).omit({
   ddcRegolare: z.enum(["SI", "NO", "NON PERTINENTE"]).optional().nullable(),
   statoConformita: z.enum(["conforme", "non_conforme_lieve", "non_conforme_grave"]).optional().nullable(),
   
-  // Decimal fields - keep as string to preserve precision (Drizzle decimal type)
-  importo: z.string().optional().nullable(),
-  prezzoCongruo: z.string().optional().nullable(),
-  valoreCommerciante: z.string().optional().nullable(),
-  valoreUtilizzatore: z.string().optional().nullable(),
+  // Decimal fields - normalize empty string to null to avoid DB errors
+  importo: z.preprocess(
+    (val) => (val === "" || val === undefined) ? null : val,
+    z.string().optional().nullable()
+  ),
+  prezzoCongruo: z.preprocess(
+    (val) => (val === "" || val === undefined) ? null : val,
+    z.string().optional().nullable()
+  ),
+  valoreCommerciante: z.preprocess(
+    (val) => (val === "" || val === undefined) ? null : val,
+    z.string().optional().nullable()
+  ),
+  valoreUtilizzatore: z.preprocess(
+    (val) => (val === "" || val === undefined) ? null : val,
+    z.string().optional().nullable()
+  ),
+  
+  // Email - normalize empty string to null
+  emailNotifica: z.preprocess(
+    (val) => (val === "" || val === undefined) ? null : val,
+    z.string().email().optional().nullable()
+  ),
+  
+  // Attachments shape (optional)
+  allegati: z.record(
+    z.string(),
+    z.array(
+      z.object({
+        fileName: z.string(),
+        contentType: z.string(),
+        base64: z.string(),
+        uploadedAt: z.string().optional(),
+      })
+    )
+  ).optional().nullable(),
 });
 
 export type InsertPerizia = z.infer<typeof insertPeriziaSchema>;
