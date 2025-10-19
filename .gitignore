@@ -1,6 +1,32 @@
-node_modules
-dist
+# Dependencies
+node_modules/
+
+# Build artifacts
+/dist/
+/client/dist/
+/server/dist/
+
+# Local environment
+.env
+.env.*
+/.local/
+
+# Logs and caches
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# OS/editor files
 .DS_Store
-server/public
-vite.config.ts.*
-*.tar.gz
+Thumbs.db
+
+# Tools and binaries (local only)
+/portable-node/
+/PeriziaPro.zip
+
+# Optional: exclude heavy assets not needed in repo
+/attached_assets/
+
+# Optional: local scripts
+*.bat
